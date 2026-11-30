@@ -272,7 +272,6 @@
   .creply { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:0 0 8px; padding:7px 12px; border-radius:10px; background:var(--soft); color:var(--sub); font-size:12px; }
   .creply button { background:none; border:0; color:var(--fg); font-size:12px; font-weight:700; padding:0; }
   /* @ 친구 고르기: 입력칸 바로 위 카드 */
-  .cbar { position:relative; }
   .mpop { position:absolute; left:0; right:0; bottom:calc(100% + 8px); z-index:5; max-height:min(46vh, 330px); overflow-y:auto; background:var(--card); border:1px solid var(--line); border-radius:16px; box-shadow:0 10px 30px rgba(0,0,0,.28); padding:6px; }
   .mpop h6 { margin:4px 10px 6px; font-size:11px; font-weight:700; color:var(--sub); }
   .mrow { display:flex; align-items:center; gap:10px; width:100%; padding:7px 10px; border:0; border-radius:11px; background:none; color:var(--fg); text-align:left; font:inherit; }
@@ -3586,6 +3585,7 @@ function mountComments(w, id, ownerId, p) {
   if (isQ && me && !canAnswerQuestion(p)) w.querySelector('.cbar')?.remove(); // 답변은 주인/그룹 멤버만
   const go = w.querySelector('[data-cgo]'), inp = w.querySelector('[data-cin]'), bar = w.querySelector('.cbar');
   if (!go || !inp) return;
+  if (getComputedStyle(bar).position === 'static') bar.style.position = 'relative'; // @ 친구 카드 기준점(아래에 붙어 있는 입력줄(sticky)은 그대로 둠)
   const ph0 = inp.placeholder;
   // 답글 달기: 입력칸 위에 'OO님에게 답글 남기는 중 · 취소', 답글에 다는 답글이면 앞에 @이름
   const startReply = c => {

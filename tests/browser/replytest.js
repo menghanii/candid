@@ -34,6 +34,10 @@ await p.evaluate(()=>{const i=document.querySelector('[data-cin]');i.value+='인
 r=await rows();const last=r[r.length-1];
 ok(r.filter(x=>x.sub).length===3&&last.sub,'답글의 답글도 같은 들여쓰기 '+JSON.stringify(r));
 ok(last.men.join()==='@지수','@지수 가 파란 언급으로 표시');
+// 입력줄은 댓글이 많아도 화면 아래에 붙어 있음(잘리지 않음)
+await p.evaluate(async id=>{for(let i=0;i<14;i++)await sb.from('comments').insert({post_id:id,user_id:'f2',body:'긴 목록 '+i});},PID);await openC();
+const bar=await p.evaluate(()=>{const b=document.querySelector('.sheet-wrap:not(.closing) .cbar'),r=b.getBoundingClientRect();return {pos:getComputedStyle(b).position,bottom:Math.round(r.bottom),top:Math.round(r.top),h:innerHeight}});
+ok(bar.pos==='sticky'&&bar.bottom<=bar.h+1&&bar.top<bar.h-40,'댓글이 많아도 입력줄·게시 버튼이 화면 안에 '+JSON.stringify(bar));
 // 2) @ 친구 고르기: 아이디·이름으로 찾기
 const typ=async v=>{await p.evaluate(v=>{const i=document.querySelector('[data-cin]');i.focus();i.value=v;i.setSelectionRange(v.length,v.length);i.dispatchEvent(new Event('input',{bubbles:true}));},v);await W(700);};
 await typ('사진 좋다 @ji');
@@ -56,7 +60,7 @@ await p.keyboard.press('ArrowDown');await W(200);const nm=await p.evaluate(()=>d
 await p.keyboard.press('Enter');await W(300);
 ok(n0>1&&await p.evaluate(nm=>document.querySelector('[data-cin]').value==='@'+nm+' ',nm),'키보드 ↓·Enter 로도 고름 ('+nm+')');
 // 3) 말풍선에는 원래 댓글만
-ok(await p.evaluate(id=>{const l=CPEEK.get(id)||[];return l.length===2&&l.every(c=>!c.parent_id)},PID),'Candids 말풍선 목록엔 답글이 빠짐');
+ok(await p.evaluate(id=>{const l=CPEEK.get(id)||[];return l.length>0&&l.length<=5&&l.every(c=>!c.parent_id)},PID),'Candids 말풍선 목록엔 답글이 빠짐');
 // 4) 답글 있는 댓글 삭제 확인
 await p.evaluate(()=>{const r=[...document.querySelectorAll('[data-cl] .crow')].find(x=>!x.classList.contains('sub')&&/레전드/.test(x.textContent));r.querySelector('[data-cmore]').click();});await W(200);
 const acts=await p.evaluate(()=>[...document.querySelectorAll('.cmenu [data-act]')].map(b=>b.dataset.act).join());
