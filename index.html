@@ -3447,7 +3447,7 @@ async function loadAnswers(posts) {
   const qs = (posts || []).filter(p => p.media_type === 'question' && p.status === 'approved');
   if (!qs.length) return;
   const ids = qs.map(p => p.id);
-  let { data, error } = await sb.from('comments').select('id, post_id, body, created_at, user_id, profiles(name, avatar_url)').in('post_id', ids).order('created_at', { ascending: true });
+  let { data, error } = await sb.from('comments').select('id, post_id, body, created_at, user_id, profiles!user_id(name, avatar_url)').in('post_id', ids).order('created_at', { ascending: true });
   if (error && /profiles/.test(error.message)) ({ data } = await sb.from('comments').select('id, post_id, body, created_at, user_id').in('post_id', ids).order('created_at', { ascending: true }));
   qs.forEach(p => ANS.set(p.id, (data || []).filter(c => c.post_id === p.id)));
 }
@@ -3484,8 +3484,8 @@ function focusPostComments(btn) {
 }
 // 답글·언급(47 SQL). SQL 전이면 칸이 없어 예전처럼(답글·언급 없이) 동작
 let CMT_V2 = true, CLIKE_OK = true; // CLIKE_OK: 댓글 좋아요 표(47 SQL)
-const CMT_OLD = 'id, body, created_at, edited_at, user_id, profiles(name, avatar_url)';
-const CMT_COLS = 'id, body, created_at, edited_at, user_id, parent_id, reply_to, mentions, profiles(name, avatar_url)';
+const CMT_OLD = 'id, body, created_at, edited_at, user_id, profiles!user_id(name, avatar_url)';
+const CMT_COLS = 'id, body, created_at, edited_at, user_id, parent_id, reply_to, mentions, profiles!user_id(name, avatar_url)';
 // 댓글 본문: 언급(@이름)은 파란 굵은 글씨, 누르면 그 친구 피드(긴 이름부터 바꿔서 '@지'가 '@지수'를 먹지 않게)
 function cmtBody(c) {
   let h = esc(c.body); const ms = (Array.isArray(c.mentions) ? c.mentions : []).filter(m => m?.id && m.n).sort((x, y) => y.n.length - x.n.length);
@@ -3502,7 +3502,7 @@ function mountComments(w, id, ownerId, p) {
     const q = cols => sb.from('comments').select(cols).eq('post_id', id).order('created_at', { ascending: true });
     let r = await q(CMT_V2 ? CMT_COLS : CMT_OLD);
     if (r.error && CMT_V2 && /parent_id|reply_to|mentions/.test(r.error.message)) { CMT_V2 = false; r = await q(CMT_OLD); }
-    if (r.error && /edited_at/.test(r.error.message)) r = await q('id, body, created_at, user_id, profiles(name, avatar_url)'); // 23 SQL 전
+    if (r.error && /edited_at/.test(r.error.message)) r = await q('id, body, created_at, user_id, profiles!user_id(name, avatar_url)'); // 23 SQL 전
     if (!w.isConnected) return;
     if (r.error) return w.querySelector('[data-cl]').innerHTML = `<p class="hint">${esc(kerr(r.error))}</p>`;
     data = r.data || [];
@@ -4080,8 +4080,8 @@ async function loadCommentPeek(posts) {
   const ids = (posts || []).filter(p => p && p.media_type !== 'question' && !CPEEK.has(p.id)).map(p => p.id);
   if (!ids.length) return;
   const q = cols => { let b = sb.from('comments').select(cols).in('post_id', ids); if (CMT_V2) b = b.is('parent_id', null); return b.order('created_at', { ascending: false }).limit(Math.min(400, ids.length * 10)); }; // 말풍선에는 답글 제외
-  let { data, error } = await q('id, post_id, body, created_at, user_id, profiles(name, avatar_url)');
-  if (error && CMT_V2 && /parent_id/.test(error.message)) { CMT_V2 = false; ({ data, error } = await q('id, post_id, body, created_at, user_id, profiles(name, avatar_url)')); }
+  let { data, error } = await q('id, post_id, body, created_at, user_id, profiles!user_id(name, avatar_url)');
+  if (error && CMT_V2 && /parent_id/.test(error.message)) { CMT_V2 = false; ({ data, error } = await q('id, post_id, body, created_at, user_id, profiles!user_id(name, avatar_url)')); }
   if (error && /profiles/.test(error.message)) ({ data } = await q('id, post_id, body, created_at, user_id'));
   ids.forEach(id => CPEEK.set(id, (data || []).filter(c => c.post_id === id && c.body).slice(0, 5).reverse()));
 }

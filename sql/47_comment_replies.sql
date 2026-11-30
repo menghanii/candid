@@ -10,7 +10,8 @@
 -- 푸시: notify-owner 함수를 다시 배포하고 Database → Webhooks 에 comments Insert 를 추가(README 참고)
 
 alter table public.comments add column if not exists parent_id uuid references public.comments (id) on delete cascade;
-alter table public.comments add column if not exists reply_to uuid references public.profiles (id) on delete set null;
+alter table public.comments add column if not exists reply_to uuid; -- 프로필과 외래키로 잇지 않음: 잇으면 댓글→프로필 연결이 둘이 되어 profiles(...) 불러오기가 PGRST201 로 깨짐(예전 앱 포함)
+alter table public.comments drop constraint if exists comments_reply_to_fkey;
 alter table public.comments add column if not exists mentions jsonb not null default '[]'::jsonb;
 create index if not exists comments_parent_idx on public.comments (parent_id) where parent_id is not null;
 create index if not exists comments_mentions_idx on public.comments using gin (mentions jsonb_path_ops);
