@@ -1248,6 +1248,10 @@
   /* ===== 시트·메뉴·알림 토스트 (한 곳에 모음) ===== */
   .sheet-wrap { position:fixed; inset:0; z-index:30; background:rgba(10,10,10,.45); display:flex; align-items:flex-end; justify-content:center; animation:fade .2s; transition:background-color .22s, opacity .22s; }
   .sheet { width:100%; max-width:480px; overflow:auto; background:var(--bg); border-radius:24px 24px 0 0; padding:10px 20px calc(24px + env(safe-area-inset-bottom)); animation:up .34s cubic-bezier(.32,.72,0,1); will-change:transform; overscroll-behavior:contain; max-height:calc(100dvh - var(--st) - 24px); }
+  /* 키보드가 올라오면(iPhone 은 화면이 위로 밀림) 창을 실제로 보이는 영역(키보드 위)에 딱 맞춤 → 아래로 뒤 화면이 드러나지 않게 */
+  .sheet-wrap.kb { inset:auto 0; top:var(--vvt, 0px); height:var(--vvh, 100%); }
+  .sheet-wrap.kb .sheet { max-height:calc(var(--vvh, 100dvh) - 12px); padding-bottom:12px; }
+  .sheet-wrap.kb .sheet-foot { bottom:-12px; margin-bottom:-12px; padding-bottom:10px; }
   .sheet h3 { font-family:var(--display); font-weight:700; font-size:28px; letter-spacing:-.04em; margin:0 0 4px; line-height:1.1; }
   .sheet .hint { color:var(--sub); margin:0 0 20px; font-size:13px; }
   .menu-item { display:block; width:100%; text-align:center; padding:16px; border:0; border-top:1px solid var(--line); background:none; font-size:15px; }
@@ -4586,7 +4590,7 @@ function sheet(html, guard, opts = {}) {
   w._guard = guard || (() => true);
   w.onclick = e => { if (e.target === w && w._guard()) closeSheet(); };
   document.body.appendChild(w);
-  dragToClose(w);
+  dragToClose(w); kbFit();
   return w;
 }
 // 시트를 끌어서 닫기: 아래 시트는 아래로, 위 패널은 위로. 110px 이상 또는 빠르게 튕기면 닫힘
@@ -6287,6 +6291,15 @@ async function openDecorate(postId, idx0) {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(fix, 50); });
   visualViewport?.addEventListener('resize', () => document.documentElement.style.setProperty('--app-h', innerHeight + 'px'));
 })();
+// 키보드: 보이는 영역(visualViewport)의 위치·높이를 창(시트)에 알려 줌. 키보드가 보이는 동안만 .kb
+function kbFit() {
+  const vv = window.visualViewport; if (!vv) return;
+  const kb = innerHeight - vv.height > 120, r = document.documentElement.style;
+  r.setProperty('--vvt', Math.max(0, vv.offsetTop) + 'px'); r.setProperty('--vvh', vv.height + 'px');
+  document.querySelectorAll('.sheet-wrap').forEach(w => w.classList.toggle('kb', kb));
+}
+window.visualViewport?.addEventListener('resize', kbFit); window.visualViewport?.addEventListener('scroll', kbFit);
+document.addEventListener('focusin', () => setTimeout(kbFit, 60)); document.addEventListener('focusout', () => setTimeout(kbFit, 60));
 
 
 

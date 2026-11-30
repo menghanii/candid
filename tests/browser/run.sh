@@ -28,7 +28,7 @@ lsof -ti tcp:$PORT -sTCP:LISTEN | while read p; do ps -p $p -o command= | grep -
 python3 -m http.server $PORT -d .site >/dev/null 2>&1 & SRV=$!
 trap 'kill $SRV 2>/dev/null' EXIT
 for i in $(seq 1 30); do curl -s -o /dev/null "http://localhost:$PORT/" && break; sleep .3; done
-LIST="${*:-fulltest vidtest sorttest epmtest stktest hinttest avsave pbantest pbfit swipetest pushtest warptest gcovertest toptest cmtpeek droptest trimtest replytest seventest:chromium seventest:webkit peektest:chromium peektest:webkit}"
+LIST="${*:-fulltest vidtest sorttest epmtest stktest hinttest avsave pbantest pbfit swipetest pushtest warptest gcovertest toptest cmtpeek droptest trimtest replytest kbtest seventest:chromium seventest:webkit peektest:chromium peektest:webkit}"
 FAIL=0
 for t in $LIST; do
   f="${t%%:*}"; a=""; [ "$t" != "$f" ] && a="${t#*:}"
