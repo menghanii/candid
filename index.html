@@ -740,6 +740,10 @@
   .trim[hidden] { display:none; }
   .trim-head { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:10px; font-size:13px; }
   .trim-head span { color:var(--accent); font-weight:700; font-variant-numeric:tabular-nums; }
+  .trim-head { gap:8px; align-items:center; } .trim-head #trimv { margin-left:auto; }
+  .trim-snd { display:flex; align-items:center; gap:4px; padding:4px 10px 4px 8px; border:1px solid var(--line); border-radius:999px; background:none; color:var(--fg); font-size:12px; font-weight:700; }
+  .trim-snd svg { width:16px; height:16px; } .trim-snd span { color:inherit !important; font-variant-numeric:normal !important; }
+  .trim-snd.off { background:var(--fg); color:var(--bg); border-color:var(--fg); }
   .trim small { display:block; margin-top:8px; color:var(--sub); font-size:11px; }
   /* 긴 영상: 바 전체가 최대 길이(30초) 창이고 아래 영상 띠를 좌우로 밀어 위치를 고름(인스타·틱톡처럼). 위 얇은 줄 = 전체에서 지금 위치 */
   .trim-ov { position:relative; height:4px; margin:0 0 10px; border-radius:2px; background:color-mix(in srgb, var(--fg) 12%, transparent); }
@@ -5225,7 +5229,7 @@ async function openCompose(mi = 0, asked = false, mode = 'media', pick = false) 
       box.hidden = false;
       const D = m.duration, MX = MAX_VIDEO_SEC, win = Math.min(D, MX), long = D > MX + 0.05;
       const fmt = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
-      box.innerHTML = `<div class="trim-head"><b>${t('영상 구간')}</b><span id="trimv"></span></div>
+      box.innerHTML = `<div class="trim-head"><b>${t('영상 구간')}</b><button type="button" class="trim-snd${m.mute ? ' off' : ''}" id="tsnd" aria-pressed="${!!m.mute}">${m.mute ? I.mute : I.sound}<span>${m.mute ? t('소리 꺼짐') : t('소리 켜짐')}</span></button><span id="trimv"></span></div>
         <div class="trim-ov"${long ? '' : ' hidden'}><i id="tov"></i></div>
         <div class="trim-bar"><div class="trim-view" id="tview"><div class="trim-strip" id="tstrip"></div></div>
           <div class="trim-dim l" id="tdl"></div><div class="trim-dim r" id="tdr"></div>
@@ -5255,6 +5259,13 @@ async function openCompose(mi = 0, asked = false, mode = 'media', pick = false) 
         const badge = (pk.querySelectorAll('.slide')[curIdx()] || pk).querySelector('.vbadge'); if (badge) badge.textContent = t('{s}초', { s: sec });
       };
       view.addEventListener('scroll', () => sync('a'), { passive: true });
+      // 소리 끄기: 올릴 때 소리를 빼고 저장(미리보기도 같이 무음)
+      box.querySelector('#tsnd').onclick = () => {
+        m.mute = !m.mute; const b = box.querySelector('#tsnd');
+        b.classList.toggle('off', m.mute); b.setAttribute('aria-pressed', m.mute); b.innerHTML = `${m.mute ? I.mute : I.sound}<span>${m.mute ? t('소리 꺼짐') : t('소리 켜짐')}</span>`;
+        if (v) v.muted = m.mute || v.muted;
+        toast(m.mute ? t('소리 없이 올라가요') : t('소리와 함께 올라가요'));
+      };
       // 마우스(PC)로는 띠를 잡고 끌어서 밀기(터치는 기본 스크롤)
       view.addEventListener('pointerdown', e => {
         if (e.pointerType !== 'mouse') return;
@@ -7635,7 +7646,7 @@ async function nativePick(useCamera) {
 async function compressVideo(meta, onProgress) {
   if (meta.nativePath) { // iOS 앱: iPhone 영상 변환으로 구간만 잘라 HEVC MP4(못 만드는 기기는 H.264)
     onProgress?.(0.3);
-    const r = await capPlugin('MediaPicker').exportVideo({ path: meta.nativePath, start: meta.start || 0, end: meta.end ?? meta.duration });
+    const r = await capPlugin('MediaPicker').exportVideo({ path: meta.nativePath, start: meta.start || 0, end: meta.end ?? meta.duration, mute: !!meta.mute });
     onProgress?.(1);
     const f = await capFile(r.path, 'video/mp4'); f.hevc = r.codec === 'hevc'; return f;
   }
@@ -7644,7 +7655,7 @@ async function compressVideo(meta, onProgress) {
   const trimmed = start > 0.05 || end < dur - 0.05;
   const types = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
   const mime = window.MediaRecorder && HTMLCanvasElement.prototype.captureStream && types.find(t => MediaRecorder.isTypeSupported(t));
-  const originalOk = !trimmed && dur <= MAX_VIDEO_SEC + 0.5 && meta.file.size <= 10 * 1024 * 1024 && /^video\/(mp4|webm|quicktime)/.test(meta.file.type);
+  const originalOk = !trimmed && !meta.mute && dur <= MAX_VIDEO_SEC + 0.5 && meta.file.size <= 10 * 1024 * 1024 && /^video\/(mp4|webm|quicktime)/.test(meta.file.type);
   const original = () => {
     if (originalOk) return meta.file;
     throw Object.assign(new Error(t('이 기기에서는 영상을 줄일 수 없어요. 더 짧거나 작은 영상으로 골라 주세요')), { user: true });
@@ -7663,8 +7674,8 @@ async function compressVideo(meta, onProgress) {
 
   const c = drawScaled(v, v.videoWidth, v.videoHeight, 720), g = c.getContext('2d');
   const stream = c.captureStream(30);
-  let withAudio = true;
-  try {
+  let withAudio = !meta.mute; // 소리 끄기면 소리를 아예 연결하지 않음
+  if (withAudio) try {
     const A = window.AudioContext || window.webkitAudioContext;
     const actx = window.__candidActx || (window.__candidActx = new A());
     const dest = actx.createMediaStreamDestination();
@@ -7688,7 +7699,7 @@ async function compressVideo(meta, onProgress) {
   v._unlocking = false; // 미리 받아 둔 재생 권한의 '잠깐 재생 후 멈춤'이 늦게 와도 무시
   await seek(v, start).catch(() => {});
   rec.start(250);
-  v.muted = false;
+  v.muted = !withAudio;
   let played = false;
   try { await withTimeout(v.play(), 3000); played = true; } catch {}
   if (!played) { v.muted = true; withAudio = false; try { await withTimeout(v.play(), 3000); played = true; } catch {} } // 소리 재생이 막히면 소리 없이라도
@@ -7704,7 +7715,7 @@ async function compressVideo(meta, onProgress) {
   const out = new Blob(chunks, { type: mime.split(';')[0] });
   if (out.size < 20000) return original();              // 거의 비어 있으면 실패로 보고 원본
   if (originalOk && out.size >= meta.file.size) return meta.file; // 이미 작은 원본이면 원본
-  out.silent = !withAudio;
+  out.silent = !withAudio && !meta.mute; // 일부러 끈 건 안내하지 않음
   return out;
 }
 

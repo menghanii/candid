@@ -35,6 +35,20 @@ await drag('b',vl+s.viewW*3);s=await st();ok(s.sec<=30&&s.selL+s.selW<=s.viewW+2
 // 띠를 끝까지 밀면 영상 끝을 넘지 않음
 await p.evaluate(()=>{const v=document.querySelector('#tview');v.scrollLeft=1e6;v.dispatchEvent(new Event('scroll'))});await W(300);
 s=await st();ok(s.b<=90,'끝까지 밀어도 영상 길이(1:30)를 넘지 않음 '+s.txt);
+// 소리 끄기 버튼
+ok(await p.evaluate(()=>/소리 켜짐/.test(document.querySelector('#tsnd').textContent)),'처음엔 소리 켜짐');
+await p.evaluate(()=>document.querySelector('#tsnd').click());await W(300);
+ok(await p.evaluate(()=>{const b=document.querySelector('#tsnd');return b.classList.contains('off')&&/소리 꺼짐/.test(b.textContent)&&b.getAttribute('aria-pressed')==='true'}),'누르면 소리 꺼짐');
+await p.evaluate(()=>{const v=document.querySelector('#tview');v.scrollLeft=v.clientWidth*.2;v.dispatchEvent(new Event('scroll'))});await W(300);
+ok(await p.evaluate(()=>/소리 꺼짐/.test(document.querySelector('#tsnd').textContent)),'구간을 바꿔도 소리 꺼짐 유지');
+// 실제 압축: 소리 끄면 녹화에 소리 트랙이 없음, 켜면 있음
+const rec=await p.evaluate(async()=>{const MR=window.MediaRecorder,seen=[];window.MediaRecorder=class extends MR{constructor(st,o){super(st,o);seen.push(st.getAudioTracks().length)}};window.MediaRecorder.isTypeSupported=MR.isTypeSupported;
+ const f=new File([await (await fetch('/long90.mp4')).blob()],'a.mp4',{type:'video/mp4'});
+ const m1=await prepareVideoMeta(f);m1.start=0;m1.end=1.5;m1.mute=true;const o1=await compressVideo(m1);
+ const m2=await prepareVideoMeta(f);m2.start=0;m2.end=1.5;const o2=await compressVideo(m2);
+ window.MediaRecorder=MR;return {seen,silent1:!!o1.silent,size1:o1.size,size2:o2.size}});
+ok(rec.seen.length===2&&rec.seen[0]===0&&rec.seen[1]>=1,'소리 끄면 소리 없이, 켜면 소리와 함께 녹화 '+JSON.stringify(rec));
+ok(!rec.silent1,'일부러 끈 건 "소리를 담지 못했다" 안내 안 함');
 // 2) 8초 영상: 전체가 바
 await p.goto('http://localhost:3917/?u=f1');await W(2500);await p.evaluate(()=>composeTo(S.prof));await W(1200);
 await (await p.$('#file')).uploadFile(path.join(FX,'short8.mp4'));await W(3000);

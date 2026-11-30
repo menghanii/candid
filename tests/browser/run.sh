@@ -16,6 +16,7 @@ cp "$ROOT/index.html" "$ROOT/demo.js" .site/; cp -R "$ROOT/i18n" .site/i18n
 cp .fixtures/vtest.mp4 .site/
 [ -f .fixtures/long90.mp4 ] || ffmpeg -loglevel error -y -f lavfi -i testsrc2=size=360x640:rate=30 -f lavfi -i sine=frequency=330 -t 90 -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest .fixtures/long90.mp4
 [ -f .fixtures/short8.mp4 ] || ffmpeg -loglevel error -y -f lavfi -i testsrc2=size=360x640:rate=30 -t 8 -c:v libx264 -pix_fmt yuv420p .fixtures/short8.mp4
+cp .fixtures/long90.mp4 .site/ # 소리 끄기 시험(압축)용
 [ -f .fixtures/ten/p10.jpg ] || python3 -I -c "
 from PIL import Image, ImageDraw, ImageFont
 import sys

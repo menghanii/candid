@@ -122,32 +122,33 @@ public class MediaPickerPlugin: CAPPlugin, CAPBridgedPlugin, PHPickerViewControl
         let dur = CMTimeGetSeconds(asset.duration)
         let start = max(0, call.getDouble("start") ?? 0)
         let end = min(dur, call.getDouble("end") ?? dur, start + 30)
+        let mute = call.getBool("mute") ?? false // 소리 끄기: 소리 트랙을 빼고 영상만
         let range = CMTimeRange(start: CMTime(seconds: start, preferredTimescale: 600),
                                 end: CMTime(seconds: max(end, start + 0.5), preferredTimescale: 600))
         let len = max(0.5, end - start)
         let cap = min(3_000_000, Int(8.5 * 1024 * 1024 * 8 / len) - 128_000), avg = min(1_800_000, cap * 6 / 10)
         let sizeOf = { (u: URL) in (try? FileManager.default.attributesOfItem(atPath: u.path)[.size] as? Int) ?? 0 }
         let out1 = newFile("mp4")
-        transcode(asset, range, to: out1, bitrate: avg, cap: cap, hevc: true) { ok in
+        transcode(asset, range, to: out1, bitrate: avg, cap: cap, hevc: true, mute: mute) { ok in
             if ok && sizeOf(out1) <= 9 * 1024 * 1024 { call.resolve(["path": out1.path, "codec": "hevc"]); return }
             try? FileManager.default.removeItem(at: out1) // 너무 크거나 실패한 첫 결과
             let out2 = self.newFile("mp4")
             if ok { // 너무 큼 → 작게 한 번 더
-                self.transcode(asset, range, to: out2, maxSide: 960, bitrate: avg * 2 / 3, cap: cap * 2 / 3, hevc: true) { ok2 in
+                self.transcode(asset, range, to: out2, maxSide: 960, bitrate: avg * 2 / 3, cap: cap * 2 / 3, hevc: true, mute: mute) { ok2 in
                     ok2 ? call.resolve(["path": out2.path, "codec": "hevc"]) : call.reject("export_failed")
                 }
                 return
             }
             // HEVC 를 못 만드는 기기 → H.264(길이에 맞춘 비트레이트)
-            self.transcode(asset, range, to: out2, bitrate: min(2_500_000, cap * 8 / 10), cap: cap, hevc: false) { ok2 in
+            self.transcode(asset, range, to: out2, bitrate: min(2_500_000, cap * 8 / 10), cap: cap, hevc: false, mute: mute) { ok2 in
                 ok2 && sizeOf(out2) <= 9 * 1024 * 1024 ? call.resolve(["path": out2.path, "codec": "h264"]) : call.reject("export_failed")
             }
         }
     }
 
-    private func transcode(_ asset: AVAsset, _ range: CMTimeRange, to out: URL, maxSide: CGFloat = 1280, bitrate: Int, cap: Int, hevc: Bool, done: @escaping (Bool) -> Void) {
+    private func transcode(_ asset: AVAsset, _ range: CMTimeRange, to out: URL, maxSide: CGFloat = 1280, bitrate: Int, cap: Int, hevc: Bool, mute: Bool = false, done: @escaping (Bool) -> Void) {
         guard let vtrack = asset.tracks(withMediaType: .video).first else { done(false); return }
-        let atrack = asset.tracks(withMediaType: .audio).first
+        let atrack = mute ? nil : asset.tracks(withMediaType: .audio).first
         do {
             let reader = try AVAssetReader(asset: asset); reader.timeRange = range
             let writer = try AVAssetWriter(outputURL: out, fileType: .mp4); writer.shouldOptimizeForNetworkUse = true

@@ -988,4 +988,8 @@
  "{name}에게 사진 보내기": "Send {name} a photo",
  "최근 순간, 다 봤어요": "You've seen all the recent moments",
  "지난 순간들도 보러 갈까요?": "Want to see the earlier moments too?",
+ "소리 꺼짐": "Sound off",
+ "소리 켜짐": "Sound on",
+ "소리 없이 올라가요": "Will be posted without sound",
+ "소리와 함께 올라가요": "Will be posted with sound",
 };
