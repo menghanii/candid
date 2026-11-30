@@ -969,4 +969,13 @@
  "이 브라우저에서는 영상을 재생할 수 없어요": "This browser can't play this video",
  "candid. 앱이나 다른 브라우저에서 볼 수 있어요": "You can watch it in the candid. app or another browser",
  "댓글을 삭제할까요?": "Delete this comment?",
+ "답글 달기": "Reply",
+ "답글 숨기기": "Hide replies",
+ "답글 {n}개 보기": "View {n} replies",
+ "댓글을 삭제할까요?\n답글 {n}개도 함께 삭제돼요": "Delete this comment?\nIts {n} replies will be deleted too.",
+ "{name}님에게 답글 남기는 중": "Replying to {name}",
+ "답글 남기기": "Add a reply",
+ "이 게시물을 볼 수 있는 친구": "Friends who can see this post",
+ "{n}님이 내 댓글에 답글을 남겼어요: “{c}”": "{n} replied to your comment: “{c}”",
+ "{n}님이 댓글에서 나를 언급했어요: “{c}”": "{n} mentioned you in a comment: “{c}”",
 };

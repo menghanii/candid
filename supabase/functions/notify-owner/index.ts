@@ -16,17 +16,20 @@ let sb: ReturnType<typeof createClient> | null = null;
 // 다국어: 받는 사람 프로필의 lang(ko/en/ja…)으로 보냄. 새 언어는 아래 표에 추가 (앱은 i18n/<코드>.js)
 const MSG: Record<string, Record<string, string>> = {
   ko: { postTitle: '누군가 너에게 사진을 보냈어 👀', postBody: "{name}님이 '{mission}'을(를) 보냈어요. 대기 피드에서 확인해 보세요.",
-        stkTitle: '누가 내 사진을 꾸몄어요 ✨', stkBody: '{name}님이 내 사진에 스티커를 붙였어요. 확인해 보세요.', photo: '사진', friend: '친구', anon: '익명의 친구',
+        stkTitle: '누가 내 사진을 꾸몄어요 ✨', stkBody: '{name}님이 내 사진에 스티커를 붙였어요. 확인해 보세요.',
+        mTitle: '누가 나를 언급했어요 💬', mBody: '{name}님이 댓글에서 회원님을 언급했어요: “{c}”', rTitle: '새 답글 💬', rBody: '{name}님이 회원님의 댓글에 답글을 남겼어요: “{c}”', photo: '사진', friend: '친구', anon: '익명의 친구',
         gTitle: '{group} 📸', gOne: '{name}님이 새 사진을 올렸어요', gMany: '새 사진 {n}장이 올라왔어요',
         joinTitle: '참여 신청이 왔어요 🙋', joinBody: "{name}님이 '{group}' 참여를 신청했어요. 승인해 주세요.",
         invTitle: '그룹 초대가 왔어요 💌', invBody: "{name}님이 '{group}'에 초대했어요. 수락하면 같이 사진을 모을 수 있어요." },
   en: { postTitle: 'Someone sent you a photo 👀', postBody: '{name} sent you “{mission}”. Check it in Pending.',
-        stkTitle: 'Someone decorated your photo ✨', stkBody: '{name} added stickers to your photo. Take a look!', photo: 'a photo', friend: 'A friend', anon: 'Anonymous friend',
+        stkTitle: 'Someone decorated your photo ✨', stkBody: '{name} added stickers to your photo. Take a look!',
+        mTitle: 'You were mentioned 💬', mBody: '{name} mentioned you in a comment: “{c}”', rTitle: 'New reply 💬', rBody: '{name} replied to your comment: “{c}”', photo: 'a photo', friend: 'A friend', anon: 'Anonymous friend',
         gTitle: '{group} 📸', gOne: '{name} posted a new photo', gMany: '{n} new photos were posted',
         joinTitle: 'New join request 🙋', joinBody: '{name} asked to join “{group}”. Review the request.',
         invTitle: 'You’re invited 💌', invBody: '{name} invited you to “{group}”. Accept to share photos together.' },
   ja: { postTitle: '誰かが写真を送ってくれたよ 👀', postBody: '{name}さんが「{mission}」を送りました。承認待ちで確認してね。',
-        stkTitle: '誰かが写真をデコったよ ✨', stkBody: '{name}さんがあなたの写真にステッカーを貼りました。見てみて！', photo: '写真', friend: '友達', anon: '匿名の友達',
+        stkTitle: '誰かが写真をデコったよ ✨', stkBody: '{name}さんがあなたの写真にステッカーを貼りました。見てみて！',
+        mTitle: 'メンションされました 💬', mBody: '{name}さんがコメントであなたをメンションしました：「{c}」', rTitle: '新しい返信 💬', rBody: '{name}さんがあなたのコメントに返信しました：「{c}」', photo: '写真', friend: '友達', anon: '匿名の友達',
         gTitle: '{group} 📸', gOne: '{name}さんが新しい写真を投稿しました', gMany: '新しい写真が{n}枚投稿されました',
         joinTitle: '参加リクエストが届きました 🙋', joinBody: '{name}さんが「{group}」への参加をリクエストしました。承認してね。',
         invTitle: 'グループに招待されました 💌', invBody: '{name}さんが「{group}」に招待しました。承認すると一緒に写真を集められます。' },
@@ -144,7 +147,7 @@ Deno.serve(async (req) => {
   await purgeTrash().catch((e) => console.error('purge failed', e)); // 18 SQL 전이면 테이블이 없어 조용히 실패
   const body = await req.json().catch(() => null);
   const rec = body?.record;
-  console.log('hook', body?.table, body?.type, 'v2026-11-19'); // 배포된 코드 버전 확인용
+  console.log('hook', body?.table, body?.type, 'v2026-11-30'); // 배포된 코드 버전 확인용
   if (body?.type !== 'INSERT' || !rec) return new Response('ignored');
   const id = rec.id;
   const fresh = (iso: string) => Date.now() - new Date(iso).getTime() <= 5 * 60_000;
@@ -176,6 +179,38 @@ Deno.serve(async (req) => {
     const sent = await sendTo(g.owner_id, JSON.stringify({
       title: L.joinTitle, body: fill(L.joinBody, { name: who?.name ?? L.friend, group: g.name }), url: `${SITE}?g=${g.handle}&manage=1`,
     }));
+    return Response.json({ sent });
+  }
+  // 댓글: 언급된 친구·답글 받은 사람(47 SQL, 웹훅: comments Insert). 같은 사람에게 겹치면 답글 알림 하나만, 게시물 주인은 제외(기존과 같음)
+  if (body.table === 'comments') {
+    const { data: c } = await sb!.from('comments').select('id, post_id, user_id, body, parent_id, reply_to, mentions, created_at').eq('id', rec.id).maybeSingle();
+    if (!c || !fresh(c.created_at)) return new Response('skip');
+    const { data: post } = await sb!.from('posts').select('id, owner_id, author_id, group_id, status').eq('id', c.post_id).maybeSingle();
+    if (!post || post.status !== 'approved') return new Response('skip');
+    const owner = post.group_id ? post.author_id : post.owner_id;
+    const to = new Map<string, 'r' | 'm'>();
+    if (c.parent_id) {
+      const { data: pc } = await sb!.from('comments').select('user_id').eq('id', c.parent_id).maybeSingle();
+      for (const u of [pc?.user_id, c.reply_to]) if (u) to.set(u, 'r');
+    }
+    for (const m of (Array.isArray(c.mentions) ? c.mentions : [])) if (m?.id && !to.has(m.id)) to.set(m.id, 'm');
+    to.delete(c.user_id); if (owner) to.delete(owner);
+    if (!to.size) return new Response('skip');
+    const { data: who } = await sb!.from('profiles').select('name').eq('id', c.user_id).maybeSingle();
+    let url = `${SITE}?u=${post.owner_id}&p=${post.id}&cm=1`;
+    if (post.group_id) { const { data: g } = await sb!.from('groups').select('handle').eq('id', post.group_id).maybeSingle(); url = `${SITE}?g=${g?.handle ?? ''}&p=${post.id}&cm=1`; }
+    const short = (c.body as string).length > 40 ? (c.body as string).slice(0, 40) + '…' : c.body;
+    let sent = 0;
+    for (const [uid, kind] of to) {
+      const { data: ok } = await sb!.rpc('can_view_post_as', { p_post: post.id, v: uid }); // 그사이 못 보게 됐으면 보내지 않음
+      if (!ok) continue;
+      const L = MSG[await langOf(uid)];
+      sent += await sendTo(uid, JSON.stringify({
+        title: kind === 'r' ? L.rTitle : L.mTitle,
+        body: fill(kind === 'r' ? L.rBody : L.mBody, { name: who?.name ?? L.friend, c: short }), url,
+      }));
+    }
+    console.log('notify comments sent', sent);
     return Response.json({ sent });
   }
   if (!id) return new Response('ignored');

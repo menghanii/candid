@@ -252,6 +252,23 @@
   .crow { display:flex; gap:10px; padding:10px 0; font-size:14px; line-height:1.45; }
   .crow small { color:var(--sub); font-size:11px; }
   .cdel { flex:none; align-self:center; background:none; border:0; color:var(--sub); font-size:12px; }
+  /* 답글: 한 단계 들여쓰기(답글의 답글도 같은 칸), 기본은 접혀 있고 '답글 n개 보기'로 펼침 */
+  .crow.sub { padding-left:42px; padding-top:6px; }
+  .crow.sub .c-av .av { width:26px; height:26px; font-size:11px; }
+  .crep { background:none; border:0; padding:0; color:var(--sub); font:inherit; font-size:11px; font-weight:700; }
+  .cmore { display:flex; align-items:center; gap:8px; margin:0 0 6px 42px; padding:4px 0; background:none; border:0; color:var(--sub); font-size:12px; font-weight:700; }
+  .cmore::before { content:""; width:22px; height:1px; background:currentColor; opacity:.6; }
+  .cmen { color:var(--accent); font-weight:700; text-decoration:none; } /* 언급 @이름 */
+  .creply { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:0 0 8px; padding:7px 12px; border-radius:10px; background:var(--soft); color:var(--sub); font-size:12px; }
+  .creply button { background:none; border:0; color:var(--fg); font-size:12px; font-weight:700; padding:0; }
+  /* @ 친구 고르기: 입력칸 바로 위 카드 */
+  .cbar { position:relative; }
+  .mpop { position:absolute; left:0; right:0; bottom:calc(100% + 8px); z-index:5; max-height:min(46vh, 330px); overflow-y:auto; background:var(--card); border:1px solid var(--line); border-radius:16px; box-shadow:0 10px 30px rgba(0,0,0,.28); padding:6px; }
+  .mpop h6 { margin:4px 10px 6px; font-size:11px; font-weight:700; color:var(--sub); }
+  .mrow { display:flex; align-items:center; gap:10px; width:100%; padding:7px 10px; border:0; border-radius:11px; background:none; color:var(--fg); text-align:left; font:inherit; }
+  .mrow.on { background:var(--soft); }
+  .mrow b { display:block; font-size:14px; font-weight:700; } .mrow small { font-size:12px; color:var(--sub); }
+  .mrow mark { background:none; color:var(--accent); font-weight:800; }
   .cbar { display:flex; gap:8px; align-items:center; }
   .cbar .field { flex:1; }
   .cbar .btn { flex:none; }
@@ -1838,7 +1855,7 @@ function route() {
   document.documentElement.classList.remove('noscroll', 'paperbg'); document.getElementById('tcpaper')?.remove();
   const qs = new URLSearchParams(location.search);
   if (qs.has('s') && shareGate(qs)) return; // 공유 링크: 앱 없음 → App Store, 로그인 안 함 → 가입 먼저
-  if (qs.get('p') && (qs.get('u') || qs.get('g'))) openDeepPost(qs.get('p'));
+  if (qs.get('p') && (qs.get('u') || qs.get('g'))) openDeepPost(qs.get('p'), qs.get('cm') === '1');
   if (qs.get('gi')) return renderGroupInvite(qs.get('gi'));
   if (qs.get('fillers')) return renderFillers(qs.get('fillers'));
   // 내 친구·내 그룹: 새 페이지(내 피드의 숫자를 눌러서)
@@ -1862,7 +1879,7 @@ async function openFromPush(url) {
   LAST_TOUCH = Date.now(); // 돌아왔을 때의 자동 새로고침이 이동을 덮지 않게
   const target = location.pathname + u.search;
   if (!(await closeAllLayers())) return; // 작성 중이던 걸 지키겠다고 하면 이동하지 않음
-  if (location.pathname + location.search === target) { const pid = u.searchParams.get('p'); if (pid) openDeepPost(pid); return; }
+  if (location.pathname + location.search === target) { const pid = u.searchParams.get('p'); if (pid) openDeepPost(pid, u.searchParams.get('cm') === '1'); return; }
   go(target);
 }
 // 다른 화면으로 바로 갈 때(알림 등): 위에 떠 있던 화면을 모두 닫음 — Candids 보기·작성·사진첩·사진 페이지·시트
@@ -2146,12 +2163,13 @@ function shareGate(qs) {
   if (!me) { try { localStorage.setItem('candid_return', location.search); } catch {} }
   return false; // (3)(4) 그룹 초대(?gi) 또는 피드로 이어짐
 }
-function openDeepPost(pid) {
+function openDeepPost(pid, cm) { // cm: 댓글 창까지 열기(답글·언급 알림)
   const t0 = Date.now(), iv = setInterval(() => {
     if (findPost(pid) && (document.querySelector(`.grid button[data-pid="${pid}"]`) || Date.now() - t0 > 2500)) { // 격자가 그려질 때까지 잠깐 기다림(그래야 Candids 보기로)
       clearInterval(iv);
       if (!document.querySelector('.overlay, .oreel')) { const b = document.querySelector(`.grid button[data-pid="${pid}"]`); if (b && findPost(pid)?.status === 'approved') openFeedViewer(pid, b); else openPost(pid); }
-      const u = new URL(location.href); if (u.searchParams.get('p') === pid) { u.searchParams.delete('p'); history.replaceState(history.state, '', u.pathname + u.search); } // 뒤로 갔다 와도 다시 열리지 않게
+      const u = new URL(location.href); if (u.searchParams.get('p') === pid) { u.searchParams.delete('p'); u.searchParams.delete('cm'); history.replaceState(history.state, '', u.pathname + u.search); } // 뒤로 갔다 와도 다시 열리지 않게
+      if (cm) setTimeout(() => { const pp = findPost(pid); if (pp?.status === 'approved') openComments(pid, pp.group_id ? MYG.groups.get(pp.group_id)?.owner_id : pp.owner_id); }, 700);
     }
     else if (Date.now() - t0 > 8000) clearInterval(iv);
   }, 120);
@@ -3453,24 +3471,49 @@ function focusPostComments(btn) {
   sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
   setTimeout(() => sec.querySelector('[data-cin]')?.focus({ preventScroll: true }), 350);
 }
+// 답글·언급(47 SQL). SQL 전이면 칸이 없어 예전처럼(답글·언급 없이) 동작
+let CMT_V2 = true;
+const CMT_OLD = 'id, body, created_at, edited_at, user_id, profiles(name, avatar_url)';
+const CMT_COLS = 'id, body, created_at, edited_at, user_id, parent_id, reply_to, mentions, profiles(name, avatar_url)';
+// 댓글 본문: 언급(@이름)은 파란 굵은 글씨, 누르면 그 친구 피드(긴 이름부터 바꿔서 '@지'가 '@지수'를 먹지 않게)
+function cmtBody(c) {
+  let h = esc(c.body); const ms = (Array.isArray(c.mentions) ? c.mentions : []).filter(m => m?.id && m.n).sort((x, y) => y.n.length - x.n.length);
+  ms.forEach((m, i) => { h = h.split(esc('@' + m.n)).join(`\u0001${i}\u0001`); });
+  return h.replace(/\u0001(\d+)\u0001/g, (_, i) => `<a class="cmen" href="${feedUrl(ms[+i].id)}">${esc('@' + ms[+i].n)}</a>`);
+}
 function mountComments(w, id, ownerId, p) {
   if (!w) return;
+  const isQ = p?.media_type === 'question', open = new Set(); // 펼친 답글 묶음(원래 댓글 id)
+  let data = [], reply = null, ments = []; // reply = { root, uid, name } · ments = 이번에 고른 언급 [{ id, n }]
+  const canReply = () => CMT_V2 && !!me && !isQ;
   const paint = async () => {
     const q = cols => sb.from('comments').select(cols).eq('post_id', id).order('created_at', { ascending: true });
-    let { data, error } = await q('id, body, created_at, edited_at, user_id, profiles(name, avatar_url)');
-    if (error && /edited_at/.test(error.message)) ({ data, error } = await q('id, body, created_at, user_id, profiles(name, avatar_url)')); // 23 SQL 전
+    let r = await q(CMT_V2 ? CMT_COLS : CMT_OLD);
+    if (r.error && CMT_V2 && /parent_id|reply_to|mentions/.test(r.error.message)) { CMT_V2 = false; r = await q(CMT_OLD); }
+    if (r.error && /edited_at/.test(r.error.message)) r = await q('id, body, created_at, user_id, profiles(name, avatar_url)'); // 23 SQL 전
     if (!w.isConnected) return;
-    if (error) return w.querySelector('[data-cl]').innerHTML = `<p class="hint">${esc(kerr(error))}</p>`;
+    if (r.error) return w.querySelector('[data-cl]').innerHTML = `<p class="hint">${esc(kerr(r.error))}</p>`;
+    data = r.data || [];
     const s = SOC.get(id); if (s) { s.comments = data.length; paintSoc(id); }
-    setPeek(id, data); // 쓰고·고치고·지운 댓글을 Candids 말풍선에도 바로
-    w.querySelector('[data-cl]').innerHTML = data.length ? data.map(c => `
-      <div class="crow" data-cid="${c.id}"><a href="${feedUrl(c.user_id)}" class="c-av" aria-label="${t('{name} 피드로 가기', { name: esc(c.profiles?.name || t('친구')) })}">${avatar(c.profiles, 'xs')}</a><div style="flex:1;min-width:0"><a href="${feedUrl(c.user_id)}" class="c-name"><b>${esc(c.profiles?.name || t('친구'))}</b></a> <small>${ago(c.created_at)}${c.edited_at ? ` · <span class="edited">${t('수정됨')}</span>` : ''}</small><div class="cbody">${esc(c.body)}</div></div>
+    setPeek(id, data.filter(c => !c.parent_id)); // 말풍선에는 원래 댓글만(답글 제외)
+    const kids = new Map(), ids = new Set(data.map(c => c.id));
+    data.forEach(c => { if (c.parent_id && ids.has(c.parent_id)) { if (!kids.has(c.parent_id)) kids.set(c.parent_id, []); kids.get(c.parent_id).push(c); } });
+    const roots = data.filter(c => !c.parent_id || !ids.has(c.parent_id));
+    const row = (c, sub) => `
+      <div class="crow${sub ? ' sub' : ''}" data-cid="${c.id}"><a href="${feedUrl(c.user_id)}" class="c-av" aria-label="${t('{name} 피드로 가기', { name: esc(c.profiles?.name || t('친구')) })}">${avatar(c.profiles, 'xs')}</a><div style="flex:1;min-width:0"><a href="${feedUrl(c.user_id)}" class="c-name"><b>${esc(c.profiles?.name || t('친구'))}</b></a> <small>${ago(c.created_at)}${c.edited_at ? ` · <span class="edited">${t('수정됨')}</span>` : ''}${canReply() ? ` · <button class="crep" data-rep="${c.id}">${t('답글 달기')}</button>` : ''}</small><div class="cbody">${cmtBody(c)}</div></div>
         ${me && c.user_id === me.id ? `<button class="cdel" data-edit="${c.id}" aria-label="${t('댓글 수정')}">${t('수정')}</button>` : ''}
         ${me && (c.user_id === me.id || ownerId === me.id) ? `<button class="cdel" data-del="${c.id}" aria-label="${t('댓글 삭제')}">${t('삭제')}</button>` : ''}
-        ${me && c.user_id !== me.id ? `<button class="cdel" data-cmore="${c.id}" aria-label="${t('더보기')}">⋯</button>` : ''}</div>`).join('')
-      : `<p class="hint" style="text-align:center;padding:24px 0">${t('첫 댓글을 남겨 보세요')}</p>`;
+        ${me && c.user_id !== me.id ? `<button class="cdel" data-cmore="${c.id}" aria-label="${t('더보기')}">⋯</button>` : ''}</div>`;
+    w.querySelector('[data-cl]').innerHTML = roots.length ? roots.map(c => {
+      const k = kids.get(c.id) || []; if (!k.length) return row(c);
+      return row(c) + (open.has(c.id) ? k.map(x => row(x, true)).join('') + `<button class="cmore" data-tog="${c.id}">${t('답글 숨기기')}</button>`
+        : `<button class="cmore" data-tog="${c.id}">${t('답글 {n}개 보기', { n: k.length })}</button>`);
+    }).join('') : `<p class="hint" style="text-align:center;padding:24px 0">${t('첫 댓글을 남겨 보세요')}</p>`;
+    w.querySelectorAll('[data-tog]').forEach(b => b.onclick = () => { const k = b.dataset.tog; open.has(k) ? open.delete(k) : open.add(k); paint(); });
+    w.querySelectorAll('[data-rep]').forEach(b => b.onclick = () => startReply(data.find(x => x.id === b.dataset.rep)));
     w.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
-      if (!await ask(t('댓글을 삭제할까요?'), { ok: t('삭제'), danger: true })) return;
+      const n = (kids.get(b.dataset.del) || []).length;
+      if (!await ask(n ? t('댓글을 삭제할까요?\n답글 {n}개도 함께 삭제돼요', { n }) : t('댓글을 삭제할까요?'), { ok: t('삭제'), danger: true })) return;
       b.disabled = true;
       const { error } = await sb.from('comments').delete().eq('id', b.dataset.del);
       if (error) b.disabled = false;
@@ -3481,7 +3524,7 @@ function mountComments(w, id, ownerId, p) {
       menu(`<button class="menu-item danger" onclick="closeSheet();setTimeout(() => reportContent('comment', '${c.id}'), 250)">${t('댓글 신고')}</button>
         <button class="menu-item danger" onclick="blockUser('${c.user_id}', '${esc(c.profiles?.name || '').replace(/'/g, '&#39;')}')">${t('{name}님 차단', { name: esc(c.profiles?.name || t('친구')) })}</button>`);
     });
-    // 내 댓글 수정: 그 자리에서 입력칸으로 바꿔 고치기(Enter 저장 · Esc 취소)
+    // 내 댓글 수정: 그 자리에서 입력칸으로 바꿔 고치기(Enter 저장 · Esc 취소). 언급은 본문에 이름이 남아 있는 것만 서버가 유지
     w.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => {
       const c = data.find(x => x.id === b.dataset.edit), row = b.closest('.crow'), body = row.querySelector('.cbody');
       if (!c || row.querySelector('.cedit')) return;
@@ -3500,19 +3543,70 @@ function mountComments(w, id, ownerId, p) {
     });
   };
   paint();
-  if (p?.media_type === 'question' && me && !canAnswerQuestion(p)) w.querySelector('.cbar')?.remove(); // 답변은 주인/그룹 멤버만
-  const go = w.querySelector('[data-cgo]'), inp = w.querySelector('[data-cin]');
-  if (go) {
-    const send = async () => {
-      const body = inp.value.trim(); if (!body) return;
-      go.disabled = true;
-      const { error } = await sb.from('comments').insert({ post_id: id, user_id: me.id, body });
-      go.disabled = false;
-      if (error) return toast(kerr(error));
-      inp.value = ''; paint();
-    };
-    go.onclick = send; inp.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) send(); };
-  }
+  if (isQ && me && !canAnswerQuestion(p)) w.querySelector('.cbar')?.remove(); // 답변은 주인/그룹 멤버만
+  const go = w.querySelector('[data-cgo]'), inp = w.querySelector('[data-cin]'), bar = w.querySelector('.cbar');
+  if (!go || !inp) return;
+  const ph0 = inp.placeholder;
+  // 답글 달기: 입력칸 위에 'OO님에게 답글 남기는 중 · 취소', 답글에 다는 답글이면 앞에 @이름
+  const startReply = c => {
+    if (!c || !canReply()) return;
+    const name = c.profiles?.name || t('친구'), root = c.parent_id || c.id;
+    reply = { root, uid: c.user_id, name }; open.add(root);
+    let chip = w.querySelector('.creply'); if (!chip) { chip = document.createElement('div'); chip.className = 'creply'; bar.before(chip); }
+    chip.innerHTML = `<span>${t('{name}님에게 답글 남기는 중', { name: esc(name) })}</span><button type="button">${t('취소')}</button>`;
+    chip.querySelector('button').onclick = endReply;
+    inp.placeholder = t('답글 남기기');
+    if (c.parent_id && me && c.user_id !== me.id && !inp.value.includes('@' + name)) { inp.value = `@${name} ` + inp.value.replace(/^\s+/, ''); ments.push({ id: c.user_id, n: name }); }
+    inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); paint();
+  };
+  const endReply = () => { reply = null; w.querySelector('.creply')?.remove(); inp.placeholder = ph0; };
+  // @ 친구 고르기: 이 게시물을 볼 수 있는 친구 중 이름·아이디로 찾기
+  let cands = null, candP = null, pop = null, hits = [], act = 0;
+  const loadCands = () => candP ||= sb.rpc('mention_candidates', { p_post: id }).then(r => { cands = r.error ? [] : (r.data || []); }).catch(() => { cands = []; });
+  const query = () => { const m = (inp.value.slice(0, inp.selectionStart ?? inp.value.length)).match(/(^|\s)@([^\s@]{0,20})$/); return m ? m[2] : null; };
+  const hidePop = () => { pop?.remove(); pop = null; hits = []; };
+  const hl = (s, q) => { const i = q ? s.toLowerCase().indexOf(q.toLowerCase()) : -1; return i < 0 ? esc(s) : esc(s.slice(0, i)) + `<mark>${esc(s.slice(i, i + q.length))}</mark>` + esc(s.slice(i + q.length)); };
+  const showPop = async () => {
+    const q0 = query(); if (q0 == null || !CMT_V2 || !me || isQ) return hidePop();
+    await loadCands(); const q = query(); if (q == null) return hidePop();
+    const lq = q.toLowerCase(), sc = x => { const n = (x.name || '').toLowerCase(), h = (x.handle || '').toLowerCase(); return n.startsWith(lq) || h.startsWith(lq) ? 0 : n.includes(lq) || h.includes(lq) ? 1 : 9; };
+    hits = (cands || []).map(x => [sc(x), x]).filter(([k]) => k < 9).sort((a, b) => a[0] - b[0]).map(([, x]) => x).slice(0, 8);
+    if (!hits.length) return hidePop();
+    act = Math.min(act, hits.length - 1);
+    if (!pop) { pop = document.createElement('div'); pop.className = 'mpop'; pop.addEventListener('pointerdown', e => e.preventDefault()); bar.appendChild(pop); } // 누르는 동안 입력칸 포커스 유지
+    pop.innerHTML = `<h6>${t('이 게시물을 볼 수 있는 친구')}</h6>` + hits.map((x, i) => `<button type="button" class="mrow${i === act ? ' on' : ''}" data-mi="${i}">${avatar(x, 'xs')}<span><b>${hl(x.name || '', q)}</b><small>@${hl(x.handle || '', q)}</small></span></button>`).join('');
+    pop.querySelectorAll('[data-mi]').forEach(b => b.onclick = () => pick(hits[+b.dataset.mi]));
+  };
+  const pick = x => {
+    if (!x) return;
+    const pos = inp.selectionStart ?? inp.value.length, before = inp.value.slice(0, pos).replace(/@([^\s@]{0,20})$/, `@${x.name} `);
+    inp.value = before + inp.value.slice(pos).replace(/^\s+/, ''); inp.setSelectionRange(before.length, before.length);
+    ments.push({ id: x.id, n: x.name }); hidePop(); inp.focus();
+  };
+  inp.addEventListener('input', () => { act = 0; showPop(); });
+  inp.addEventListener('blur', () => setTimeout(hidePop, 150));
+  const send = async () => {
+    const body = inp.value.trim(); if (!body) return;
+    go.disabled = true;
+    const mentions = ments.filter((m, i, a) => body.includes('@' + m.n) && a.findIndex(x => x.id === m.id) === i).map(m => ({ id: m.id, n: m.n }));
+    const base = { post_id: id, user_id: me.id, body }, row = { ...base };
+    if (CMT_V2) { if (reply) Object.assign(row, { parent_id: reply.root, reply_to: reply.uid !== me.id ? reply.uid : null }); if (mentions.length) row.mentions = mentions; }
+    let { error } = await sb.from('comments').insert(row);
+    if (error && CMT_V2 && /parent_id|reply_to|mentions/.test(error.message)) { CMT_V2 = false; ({ error } = await sb.from('comments').insert(base)); }
+    go.disabled = false;
+    if (error) return toast(kerr(error));
+    if (reply) open.add(reply.root);
+    inp.value = ''; ments = []; endReply(); hidePop(); paint();
+  };
+  go.onclick = send;
+  inp.onkeydown = e => {
+    if (pop && hits.length && !e.isComposing) { // 친구 목록이 떠 있으면 위·아래·Enter 로 고르기
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); act = (act + (e.key === 'ArrowDown' ? 1 : hits.length - 1)) % hits.length; return showPop(); }
+      if (e.key === 'Enter') { e.preventDefault(); return pick(hits[act]); }
+      if (e.key === 'Escape') { e.stopPropagation(); return hidePop(); }
+    }
+    if (e.key === 'Enter' && !e.isComposing) send();
+  };
 }
 
 // ---------- 홈: 친구 피드의 최신 사진을 릴스로 ----------
@@ -3945,8 +4039,9 @@ const CPEEK = new Map(); // postId → 최근 댓글(오래된 것부터, 최대
 async function loadCommentPeek(posts) {
   const ids = (posts || []).filter(p => p && p.media_type !== 'question' && !CPEEK.has(p.id)).map(p => p.id);
   if (!ids.length) return;
-  const q = cols => sb.from('comments').select(cols).in('post_id', ids).order('created_at', { ascending: false }).limit(Math.min(400, ids.length * 10));
+  const q = cols => { let b = sb.from('comments').select(cols).in('post_id', ids); if (CMT_V2) b = b.is('parent_id', null); return b.order('created_at', { ascending: false }).limit(Math.min(400, ids.length * 10)); }; // 말풍선에는 답글 제외
   let { data, error } = await q('id, post_id, body, created_at, user_id, profiles(name, avatar_url)');
+  if (error && CMT_V2 && /parent_id/.test(error.message)) { CMT_V2 = false; ({ data, error } = await q('id, post_id, body, created_at, user_id, profiles(name, avatar_url)')); }
   if (error && /profiles/.test(error.message)) ({ data } = await q('id, post_id, body, created_at, user_id'));
   ids.forEach(id => CPEEK.set(id, (data || []).filter(c => c.post_id === id && c.body).slice(0, 5).reverse()));
 }
@@ -5453,6 +5548,8 @@ function notiText(i) {
     case 'post': return t('{n}님이 {what}을(를) 보냈어요. 승인을 기다리고 있어요', { n, what: what(i.post) });
     case 'like': return t('{n}님이 내 게시물을 좋아해요', { n });
     case 'comment': return t('{n}님이 댓글을 남겼어요: “{c}”', { n, c: esc(i.body.length > 40 ? i.body.slice(0, 40) + '…' : i.body) });
+    case 'reply': return t('{n}님이 내 댓글에 답글을 남겼어요: “{c}”', { n, c: esc(i.body.length > 40 ? i.body.slice(0, 40) + '…' : i.body) });
+    case 'mention': return t('{n}님이 댓글에서 나를 언급했어요: “{c}”', { n, c: esc(i.body.length > 40 ? i.body.slice(0, 40) + '…' : i.body) });
     case 'sticker': return t('{n}님이 내 {what}을(를) 꾸몄어요', { n, what: what(i.post) }) + (i.n > 1 ? t(' (스티커 {k}개)', { k: i.n }) : '');
     case 'follow': return t('{n}님이 나를 친구로 추가했어요', { n });
     case 'gjoin': return t("{n}님이 '{g}' 그룹 참여를 신청했어요", { n, g: esc(i.group?.name || '') });
@@ -5495,10 +5592,11 @@ function openNoti(i) {
   if (i.k === 'gjoin') { closeSheet(); return i.group && go(`${gUrl(i.group)}&manage=1`); }
   if (i.k === 'ginvite') { closeSheet(); return go('?groups=1'); } // 내 그룹 페이지 맨 위 '받은 초대'에서 수락·거절
   if (!i.post) return toast(t('지금은 볼 수 없는 게시물이에요'));
+  if ((i.k === 'reply' || i.k === 'mention') && !i.post.group_id && i.post.owner_id) { closeSheet(); return go(`${location.pathname}?u=${i.post.owner_id}&p=${i.post.id}&cm=1`); } // 남의 피드 게시물일 수 있음 → 그 피드로 가서 댓글까지
   if (i.post.group_id) { // 그룹 사진: 그룹으로 가서 그 사진 열기
     const g = MYG.groups.get(i.post.group_id) || (i.post.ghandle ? { id: i.post.group_id, handle: i.post.ghandle } : null);
     if (!g) return toast(t('지금은 볼 수 없는 게시물이에요'));
-    closeSheet(); return go(`${gUrl(g)}&p=${i.post.id}`);
+    closeSheet(); return go(`${gUrl(g)}&p=${i.post.id}${i.k === 'reply' || i.k === 'mention' ? '&cm=1' : ''}`);
   }
   closeSheet();
   withMyFeed(() => {
