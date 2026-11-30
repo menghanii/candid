@@ -980,4 +980,12 @@
  "{n}님이 댓글에서 나를 언급했어요: “{c}”": "{n} mentioned you in a comment: “{c}”",
  "댓글 좋아요": "Like comment",
  "로그인하고 좋아요를 눌러 주세요": "Log in to like",
+ "최근 게시물 끝": "End of recent posts",
+ "{name}의 최근 순간, 다 봤어요": "You've seen all of {name}'s recent moments",
+ "{name}의 지난 순간들도 보러 갈까요?": "Want to see {name}'s earlier moments too?",
+ "그룹 보러 가기": "Go to group",
+ "{name} 피드 보러 가기": "See {name}'s feed",
+ "{name}에게 사진 보내기": "Send {name} a photo",
+ "최근 순간, 다 봤어요": "You've seen all the recent moments",
+ "지난 순간들도 보러 갈까요?": "Want to see the earlier moments too?",
 };

@@ -20,7 +20,9 @@ const top1=await p.evaluate(()=>document.getElementById('sreels').scrollTop);ok(
 s=await st();ok(s&&s.vis||n===2,'넘긴 뒤에도 남은 게 있으면 그대로 보임');
 // 마지막 장에서는 사라짐
 await p.evaluate(()=>{const R=document.getElementById('sreels');const rs=R.querySelectorAll('.reel[data-id]');R.scrollTop=rs[rs.length-1].offsetTop});await W(700);
-s=await st();ok(s&&!s.vis,'마지막 장에서는 안내가 사라짐');
+s=await st();ok(s&&s.vis,'마지막 게시물에서도 안내가 보임(아래에 끝 카드가 있음)');
+await p.evaluate(()=>{const R=document.getElementById('sreels');R.scrollTop=R.querySelector('.rend').offsetTop});await W(700);
+s=await st();ok(s&&!s.vis,'끝 카드에서는 안내가 사라짐');
 // 닫기 그대로
 await p.evaluate(()=>document.querySelector('.oreel [data-x]').dispatchEvent(new PointerEvent('pointerup',{bubbles:true})));await W(700);
 ok(await p.evaluate(()=>!document.querySelector('.oreel')),'안내가 있어도 뒤로 버튼으로 닫힘');

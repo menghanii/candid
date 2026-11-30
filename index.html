@@ -307,6 +307,22 @@
   .rburst.go { animation:burst .8s cubic-bezier(.2,1.4,.4,1) forwards; }
   @keyframes burst { 0% { opacity:0; transform:translate(-50%,-50%) scale(.4); } 25% { opacity:1; transform:translate(-50%,-50%) scale(1.1); } 70% { opacity:1; transform:translate(-50%,-50%) scale(1); } 100% { opacity:0; transform:translate(-50%,-60%) scale(1); } }
   .rempty { display:flex; align-items:center; justify-content:center; padding:0 32px; text-align:center; }
+  /* Candids 끝 카드: 최근 게시물을 다 보면 · 가운데 프로필 + 색색 블루닷이 우주를 떠다님 */
+  .reel.rend { display:flex; align-items:center; justify-content:center; text-align:center; overflow:hidden; background:radial-gradient(120% 80% at 50% 45%, #10142a 0%, #05060c 60%, #000 100%); }
+  .rend-space { position:absolute; inset:0; pointer-events:none; z-index:0; }
+  .rend-space .rd { position:absolute; left:0; top:0; will-change:transform; }
+  .rend-space .rd > span { display:block; }
+  .rend-space .rd > span { transform-origin:50% 40%; } /* 해파리처럼 오므렸다 폄(머리 쪽 기준) */
+  .rend-space .rd svg { display:block; opacity:.92; }
+  .rend-in { position:relative; z-index:2; padding:0 30px; max-width:420px; }
+  .rend-av { width:max-content; margin:0 auto 22px; filter:drop-shadow(0 0 26px rgba(92,124,255,.55)); animation:rendBob 4.6s ease-in-out infinite; }
+  .rend-av svg { display:block; } @keyframes rendBob { 50% { transform:translateY(-10px) rotate(-3deg); } }
+  .rend-tag { display:inline-block; max-width:100%; margin:0 0 12px; padding:6px 14px; border-radius:999px; background:rgba(255,255,255,.1); color:#dfe3ff; font-size:13px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .rend h2 { font-family:var(--display); font-weight:800; font-size:27px; letter-spacing:-.04em; line-height:1.2; margin:0 0 10px; color:#fff; word-break:keep-all; }
+  .rend p { color:#b8b8bd; line-height:1.55; margin:0 0 26px; font-size:15px; word-break:keep-all; }
+  .rend .btn { display:flex; width:100%; justify-content:center; margin-top:10px; text-decoration:none; background:#fff; color:#000; border-color:#fff; }
+  .rend .btn.ghost { background:transparent; color:#fff; border-color:#3a3a3c; }
+  @media (prefers-reduced-motion: reduce) { .rend-av { animation:none; } }
   .rempty h2 { font-family:var(--display); font-weight:800; font-size:34px; letter-spacing:-.05em; margin:0 0 10px; }
   .rempty h2 em { color:var(--accent); font-style:normal; }
   .rempty p { color:#b8b8bd; line-height:1.6; margin:0 0 24px; }
@@ -4019,10 +4035,58 @@ function warpOut(ov) {
     setTimeout(() => { v.classList.remove('warpback'); [og, st].forEach(e => { if (e) e.style.transformOrigin = ''; }); }, 360);
   });
 }
+// Candids 끝 카드: 최근 게시물을 다 보면 '○○의 최근 순간, 다 봤어요' + 피드로 / 사진 보내기. 색·표정·움직임이 무작위인 블루닷들이 떠다님
+function endCardHTML(e, link) {
+  const g = e.g, name = esc(e.name || ''), mine = !g && e.prof?.id && me?.id === e.prof.id;
+  const big = DOT(['happy', 'wink', 'wow', 'base', 'look'][Math.floor(Math.random() * 5)], { size: 104, tail: false }); // 가운데는 큰 블루닷(표정은 무작위)
+  return `<section class="reel rend" aria-label="${t('최근 게시물 끝')}"><div class="rend-space" aria-hidden="true"></div><div class="rend-in">
+    <div class="rend-av">${big}</div>
+    ${g ? `<div class="rend-tag">${name}</div><h2>${t('최근 순간, 다 봤어요')}</h2><p>${t('지난 순간들도 보러 갈까요?')}</p>` // 그룹: 이름이 길 수 있어 꼬리표로 따로
+      : `<h2>${t('{name}의 최근 순간, 다 봤어요', { name })}</h2><p>${t('{name}의 지난 순간들도 보러 갈까요?', { name })}</p>`}
+    <a class="btn primary" href="${esc(link || '#')}">${g ? t('그룹 보러 가기') : t('{name} 피드 보러 가기', { name })}</a>
+    ${me && !mine && (!g || (['owner', 'member'].includes(gRole(g.id)) && !g.closed)) ? `<button type="button" class="btn ghost" data-endsend>${g ? t('사진 올리기') : t('{name}에게 사진 보내기', { name })}</button>` : ''}
+  </div></section>`;
+}
+function wireEndCard($r, e) {
+  const card = $r.querySelector('.rend'); if (!card) return;
+  card.querySelector('[data-endsend]')?.addEventListener('click', ev => { ev.stopPropagation(); closeViewer(); setTimeout(() => e.g ? composeToGroup(e.g) : composeTo(e.prof), 320); });
+  // 작은 블루닷: 같은 크기·8색 고르게·제각각 표정과 방향. 일정한 속도로 한 방향으로 유유히, 화면 끝에 닿으면 들어온 각도 그대로 반사. 가운데 내용은 그 뒤로 지나감(보이는 동안만 움직임)
+  const space = card.querySelector('.rend-space'), moods = ['base', 'happy', 'wink', 'wow', 'look', 'sleepy', 'down'];
+  const pick = a => a[Math.floor(Math.random() * a.length)], calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const N = 24, S = 18, dots = [], KINDS = DOT_KINDS.map(k => k[0]).sort(() => Math.random() - .5);
+  for (let i = 0; i < N; i++) {
+    const kind = KINDS[i % KINDS.length]; // 8색 모두 고르게(출현 확률은 돌아다니는 '닷 잡기' 닷에만)
+    const el = document.createElement('div'); el.className = `rd k-${kind}`;
+    el.innerHTML = `<span>${DOT(pick(moods), { size: S, tail: false })}</span>`;
+    space.appendChild(el);
+    const th = Math.random() * Math.PI * 2, sp = 14 + Math.random() * 10; // 방향(머리 쪽)·속도(px/초)
+    dots.push({ el, x: Math.random(), y: Math.random(), vx: Math.sin(th) * sp, vy: -Math.cos(th) * sp, i });
+  }
+  let raf = 0, last = 0, W = 0, H = 0;
+  const px = d => d.x * W - S / 2;
+  const py = d => d.y * H - S / 2;
+  const place = d => { // 머리가 나아가는 쪽을 향하게 기울임
+    d.el.style.transform = `translate(${px(d).toFixed(1)}px, ${py(d).toFixed(1)}px) rotate(${(Math.atan2(d.vx, -d.vy) * 180 / Math.PI).toFixed(1)}deg)`;
+  };
+  const size = () => { W = card.clientWidth; H = card.clientHeight; };
+  const step = now => {
+    const dt = Math.min(.05, (now - (last || now)) / 1000); last = now;
+    dots.forEach(d => {
+      d.x += d.vx * dt / Math.max(1, W); d.y += d.vy * dt / Math.max(1, H);
+      if (px(d) < 0) { d.x = (S / 2) / W; d.vx = Math.abs(d.vx); } else if (px(d) + S > W) { d.x = (W - S / 2) / W; d.vx = -Math.abs(d.vx); } // 화면 끝: 반사
+      if (py(d) < 0) { d.y = (S / 2) / H; d.vy = Math.abs(d.vy); } else if (py(d) + S > H) { d.y = (H - S / 2) / H; d.vy = -Math.abs(d.vy); }
+      place(d);
+    });
+    raf = requestAnimationFrame(step);
+  };
+  size(); dots.forEach(d => place(d));
+  if (calm) return;
+  new IntersectionObserver(es => es.forEach(x => { if (x.isIntersecting && !raf) { size(); last = 0; raf = requestAnimationFrame(step); } else if (!x.isIntersecting && raf) { cancelAnimationFrame(raf); raf = 0; } }), { root: $r, threshold: .2 }).observe(card);
+}
 function openOrbitStack(x, extraOwner) {
   if (!x?.posts.length) return;
   const seen = lsGet(SEEN_KEY), list = [...x.posts].sort((a, b) => (!!seen[a.id] - !!seen[b.id]) || new Date(b.approved_at) - new Date(a.approved_at));
-  openReelViewer({ list, title: x.name, face: x.g ? gAv(x.g, 'xs') : avatar(x.o || { name: x.name }, 'xs'), link: x.g ? gUrl(x.g) : feedUrl(x.o?.id || list[0].owner_id), extraOwner });
+  openReelViewer({ list, title: x.name, face: x.g ? gAv(x.g, 'xs') : avatar(x.o || { name: x.name }, 'xs'), link: x.g ? gUrl(x.g) : feedUrl(x.o?.id || list[0].owner_id), extraOwner, end: { name: x.name, prof: x.o || null, g: x.g || null } });
 }
 // 피드·그룹 격자에서 사진을 누르면: 그 사진부터 Candids 보기(위아래로 그 피드의 다음·이전 사진)
 function openFeedViewer(id, btn) {
@@ -4035,14 +4099,14 @@ function openFeedViewer(id, btn) {
   openReelViewer({ list, startId: id, withMenu: true, title: g ? g.name : prof?.name || '', face: g ? gAv(g, 'xs') : avatar(prof || {}, 'xs'), link: g ? gUrl(g) : feedUrl(list[0].owner_id), extraOwner: prof });
 }
 let VIEWER = []; // 지금 열린 Candids 보기의 게시물(⋯ 메뉴 등에서 찾기용)
-function openReelViewer({ list, title, face, link, extraOwner, startId, restore, withMenu }) {
+function openReelViewer({ list, title, face, link, extraOwner, startId, restore, withMenu, end }) {
   VIEWER = list;
   const owners = new Map(CACHE.home?.owners || HOME.owners || []); if (extraOwner) owners.set(extraOwner.id, extraOwner);
   const ov = document.createElement('div'); ov.className = 'oreel';
   // 맨 위 줄(뒤로·⋯)은 스크롤 칸 밖에 둠: 투표·질문 카드(흐림 효과)가 iPhone 에서 위에 덮여 ⋯ 가 안 눌리지 않게
   ov.innerHTML = `<header class="rtop oreel-h"><button class="icon-btn" data-x aria-label="${t('뒤로')}">${I.back}</button><div class="sp"></div>${withMenu ? `<button class="icon-btn" data-more aria-label="${t('더보기')}">${I.more}</button>` : ''}</header>
-    <div class="reels" id="sreels">${FEED_ADS.weave(list, p => reelSection(p, owners, { face, link, title }))}</div>`;
-  ov._desc = { list, title, face, link, extraOwner, startId, withMenu }; // 링크로 떠났다가 뒤로 오면 이걸로 다시 엶
+    <div class="reels" id="sreels">${FEED_ADS.weave(list, p => reelSection(p, owners, { face, link, title }))}${end ? endCardHTML(end, link) : ''}</div>`;
+  ov._desc = { list, title, face, link, extraOwner, startId, withMenu, end }; // 링크로 떠났다가 뒤로 오면 이걸로 다시 엶
   if (WARP_FROM) { // 워프 인으로 열었으면: 그 별에서 펼쳐지고, 닫을 때 그 별로 워프 아웃
     const w = ov._warp = WARP_FROM; WARP_FROM = null;
     ov.style.setProperty('--wx', w.cx + 'px'); ov.style.setProperty('--wy', w.cy + 'px'); ov.style.setProperty('--ws', (w.w / Math.max(innerWidth, innerHeight)).toFixed(3));
@@ -4055,15 +4119,16 @@ function openReelViewer({ list, title, face, link, extraOwner, startId, restore,
   if (startId) { const st = $r.querySelector(`.reel[data-id="${startId}"]`); if (st) $r.scrollTop = st.offsetTop; }
   wireReels($r);
   // 아래로 넘기기 안내: 볼 게 여러 장이면 아래 가운데에 블루닷(아래를 봄, 누르면 다음 장). 열자마자 보이고, 마지막 장까지 다 볼 때 사라짐
-  if (list.length > 1) {
+  if (list.length > 1 || end) {
     ov.insertAdjacentHTML('beforeend', `<button type="button" class="rnext" aria-label="${t('다음 사진 보기')}"><svg viewBox="0 0 30 12" aria-hidden="true"><path d="M3 2.5l12 7 12-7" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`);
     const nb = ov.querySelector('.rnext'), t0 = Date.now(); let raf = 0;
-    const upd = () => { raf = 0; const rs = [...$r.querySelectorAll('.reel[data-id]')], c = curReel($r); nb.classList.toggle('off', !c || rs.indexOf(c) >= rs.length - 1); };
+    const upd = () => { raf = 0; const rs = [...$r.querySelectorAll('.reel[data-id]')], c = curReel($r); nb.classList.toggle('off', !c || (!end && rs.indexOf(c) >= rs.length - 1)); }; // 끝 카드가 있으면 마지막 게시물에서도 아래로
     setTimeout(() => nb.classList.add('calm'), 4000); // 처음 몇 번만 또렷하게, 그다음은 은은하게
     $r.addEventListener('scroll', () => { if (Date.now() - t0 > 600) nb.classList.add('calm'); if (!raf) raf = requestAnimationFrame(upd); }, { passive: true }); // 직접 넘겨 봤으면 이미 아는 것
     nb.onclick = e => { e.stopPropagation(); const cur = $r.scrollTop, nx = [...$r.querySelectorAll('.reel')].find(x => x.offsetTop > cur + 10); if (nx) $r.scrollTo({ top: nx.offsetTop, behavior: 'smooth' }); };
     upd();
   }
+  if (end) wireEndCard($r, end);
   fillTileFaces(ov); // 메시지 왼쪽 보낸 친구 프로필 사진
   loadSocial(list.map(p => p.id)).then(() => list.forEach(p => paintSoc(p.id))).catch(() => {});
   // 댓글 말풍선: 댓글 있는 칸은 자리를 잡아 두고(넘길 때 글이 들썩이지 않게), 지금 보는 칸만 몇 초마다 하나씩 올라옴

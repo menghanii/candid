@@ -96,7 +96,9 @@ let fails = 0; const ok = (c, m) => { console.log((c ? '✅' : '❌') + ' ' + m)
     if (!(await p.evaluate(() => !document.querySelector('.oreel .rnext').classList.contains('off')))) { ok(false, `${i + 1}번째 장에서 사라짐(아직 남았는데)`); break; } }
   ok(true, `마지막 전(${n - 1}장)까지 계속 보임`);
   await p.evaluate(() => { const R = document.getElementById('sreels'); const rs = R.querySelectorAll('.reel[data-id]'); R.scrollTop = rs[rs.length - 1].offsetTop; }); await W(300);
-  ok(await p.evaluate(() => document.querySelector('.oreel .rnext').classList.contains('off')), '새 게시물을 다 보면(마지막 장) 사라짐');
+  ok(await p.evaluate(() => !document.querySelector('.oreel .rnext').classList.contains('off')), '마지막 게시물에서도 보임(아래에 끝 카드)');
+  await p.evaluate(() => { const R = document.getElementById('sreels'); R.scrollTop = R.querySelector('.rend').offsetTop; }); await W(300);
+  ok(await p.evaluate(() => document.querySelector('.oreel .rnext').classList.contains('off')), '끝 카드까지 다 보면 사라짐');
   await p.evaluate(() => { const R = document.getElementById('sreels'); R.scrollTop = 0; }); await W(300);
   m = await center('.oreel .rnext'); const t0 = await p.evaluate(() => document.getElementById('sreels').scrollTop); await tap(m.x, m.y); await W(1000);
   ok(await p.evaluate(t0 => document.getElementById('sreels').scrollTop > t0 + 100, t0), '블루닷을 누르면 다음 장으로');
