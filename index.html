@@ -306,10 +306,15 @@
   .rburst svg { width:110px; height:110px; filter:drop-shadow(0 4px 20px rgba(0,0,0,.35)); }
   .rburst.go { animation:burst .8s cubic-bezier(.2,1.4,.4,1) forwards; }
   @keyframes burst { 0% { opacity:0; transform:translate(-50%,-50%) scale(.4); } 25% { opacity:1; transform:translate(-50%,-50%) scale(1.1); } 70% { opacity:1; transform:translate(-50%,-50%) scale(1); } 100% { opacity:0; transform:translate(-50%,-60%) scale(1); } }
-  .tgate .tg-list { text-align:left; margin:18px 0 20px; padding:16px 18px 16px 34px; border-radius:16px; background:var(--soft); font-size:14px; line-height:1.55; }
-  .tgate .tg-list li + li { margin-top:8px; }
-  .tg-check { display:flex; align-items:flex-start; gap:10px; margin:0 0 16px; text-align:left; font-size:14px; line-height:1.45; }
-  .tg-check input { width:20px; height:20px; flex:none; margin:1px 0 0; accent-color:var(--accent); } .tg-check a { color:var(--accent); }
+  .tgate h1 { font-size:30px; margin-top:8px; }
+  .tg-box { max-height:min(40vh, 330px); overflow-y:auto; margin:16px 0 18px; padding:16px 18px; border:1px solid var(--line); border-radius:14px; background:var(--soft); text-align:left; font-size:13px; line-height:1.6; color:var(--fg); }
+  .tg-box p { margin:0 0 10px; } .tg-box p b { font-weight:800; } .tg-box .tg-more { margin:4px 0 0; color:var(--sub); font-size:12px; }
+  .tg-cks { text-align:left; margin:0 0 16px; }
+  .tg-ck { display:flex; align-items:center; gap:10px; padding:10px 2px; font-size:14px; } .tg-ck span { flex:1; }
+  .tg-ck:first-child { border-bottom:1px solid var(--line); padding-bottom:12px; margin-bottom:2px; }
+  .tg-ck input { width:20px; height:20px; flex:none; margin:0; accent-color:var(--accent); }
+  .tg-ck a { color:var(--sub); font-size:12px; text-decoration:underline; }
+  .tg-out { display:block; margin:18px auto 0; padding:8px 12px; background:none; border:0; color:var(--sub); font:inherit; font-size:13px; text-decoration:underline; }
   .arow { padding:14px 0; border-top:1px solid var(--line); } .arow:first-child { border-top:0; }
   .arow-h { font-size:13px; color:var(--sub); } .arow-h b { color:var(--fg); }
   .arow-b { display:flex; gap:10px; margin:8px 0; font-size:14px; line-height:1.4; } .arow-b img { width:56px; height:56px; object-fit:cover; border-radius:10px; flex:none; }
@@ -2381,23 +2386,32 @@ document.addEventListener('click', e => {
 const termsKey = () => 'candid_terms_' + (me?.id || '');
 function termsOk() { if (DEMO || myProf?.terms_at) return true; try { return !!localStorage.getItem(termsKey()); } catch { return false; } }
 function renderTermsGate() {
+  const art = (n, title, body) => `<p><b>${t('제{n}조({title})', { n, title })}</b> ${body}</p>`;
+  const ck = (id, label, link) => `<label class="tg-ck"><input type="checkbox" id="${id}"><span>${label}</span>${link ? `<a href="${link}" target="_blank" rel="noopener">${t('보기')}</a>` : ''}</label>`;
   $app.innerHTML = `<header class="top"><span class="logo">${LOGO}</span><div class="sp"></div></header>
     <div class="setup tgate">
-      <div class="empty-dot">${DOT('happy', { size: 72, cls: 'float' })}</div>
-      <h1>${t('candid. 이용 약속')}</h1>
-      <p class="hint">${t('모두가 편하게 쓰도록 꼭 지켜 주세요.')}</p>
-      <ul class="tg-list">
-        <li>${t('불쾌하거나 해로운 콘텐츠(혐오·괴롭힘·성적·폭력·불법)와 다른 사람을 괴롭히는 행동은 절대 허용하지 않아요.')}</li>
-        <li>${t('신고된 콘텐츠는 24시간 안에 확인해 삭제하고, 어긴 계정은 이용을 정지해요.')}</li>
-        <li>${t('욕설·혐오 표현이 들어간 글은 자동으로 걸러져요.')}</li>
-        <li>${t('불쾌한 게시물·댓글은 ⋯ 메뉴에서 바로 숨기거나 신고·차단할 수 있어요.')}</li>
-      </ul>
-      <label class="tg-check"><input type="checkbox" id="tgok"><span>${t('{a}과 {b}에 동의해요', { a: `<a href="${SITE}/terms" target="_blank" rel="noopener">${t('이용약관')}</a>`, b: `<a href="${SITE}/privacy" target="_blank" rel="noopener">${t('개인정보처리방침')}</a>` })}</span></label>
+      <h1>${t('서비스 이용약관 동의')}</h1>
+      <p class="hint">${t('candid.를 이용하려면 아래 약관에 동의해 주세요.')}</p>
+      <div class="tg-box" tabindex="0" aria-label="${t('이용약관 요약')}">
+        ${art(1, t('무관용 원칙'), t('candid.는 음란·폭력·혐오·차별·괴롭힘·불법 콘텐츠와 다른 이용자를 괴롭히는 행위를 일절 허용하지 않습니다.'))}
+        ${art(2, t('신고 처리와 이용 제한'), t('신고는 접수 후 24시간 이내에 검토하며, 위반 콘텐츠는 삭제하고 해당 이용자는 서비스 이용이 정지됩니다.'))}
+        ${art(3, t('자동 차단'), t('욕설·혐오·성적 표현이 포함된 글은 자동으로 차단되어 게시되지 않습니다.'))}
+        ${art(4, t('이용자 보호'), t('이용자는 불쾌한 게시물·댓글을 즉시 숨기거나 신고할 수 있으며, 다른 이용자를 차단할 수 있습니다.'))}
+        ${art(5, t('문의'), 'contact@candid-feed.com')}
+        <p class="tg-more">${t('자세한 내용은 이용약관 전문을 따릅니다.')}</p>
+      </div>
+      <div class="tg-cks">
+        ${ck('tgall', `<b>${t('모두 동의합니다')}</b>`)}
+        ${ck('tgt', t('(필수) 이용약관 동의'), `${SITE}/terms`)}
+        ${ck('tgp', t('(필수) 개인정보 수집·이용 동의'), `${SITE}/privacy`)}
+      </div>
       <button class="btn primary block" id="tggo" disabled>${t('동의하고 시작하기')}</button>
-      <button class="linkish" id="tgout" style="margin-top:14px">${t('로그아웃')}</button>
+      <button type="button" class="tg-out" id="tgout">${t('로그아웃')}</button>
     </div>`;
-  const ok = document.getElementById('tgok'), go = document.getElementById('tggo');
-  ok.onchange = () => { go.disabled = !ok.checked; };
+  const all = document.getElementById('tgall'), req = [document.getElementById('tgt'), document.getElementById('tgp')], go = document.getElementById('tggo');
+  const sync = () => { const okAll = req.every(c => c.checked); all.checked = okAll; go.disabled = !okAll; };
+  all.onchange = () => { req.forEach(c => { c.checked = all.checked; }); sync(); };
+  req.forEach(c => { c.onchange = sync; });
   document.getElementById('tgout').onclick = () => logout();
   go.onclick = async () => {
     go.disabled = true;

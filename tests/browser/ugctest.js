@@ -51,12 +51,18 @@ await p.evaluate(()=>closeSheet());await W(400);
 await p.evaluate(()=>openContact());await W(400);
 ok(await p.evaluate(()=>/contact@candid-feed.com/.test(document.querySelector('.sheet-wrap:not(.closing)').textContent)),'문의·신고하기 창에 이메일');
 await p.evaluate(()=>closeSheet());await W(300);
-// 약관 동의 화면: 체크해야 버튼이 켜짐
+// 약관 동의 화면: 필수 두 개(또는 모두 동의)를 체크해야 버튼이 켜짐
 await p.evaluate(()=>renderTermsGate());await W(300);
 const tg=await p.evaluate(()=>({off:document.querySelector('#tggo').disabled,txt:document.querySelector('.tgate').textContent}));
-ok(tg.off&&/절대 허용하지 않아요/.test(tg.txt)&&/24시간/.test(tg.txt),'약관 화면: 무관용·24시간 문구, 처음엔 버튼 꺼짐');
-await p.evaluate(()=>{const c=document.querySelector('#tgok');c.checked=true;c.dispatchEvent(new Event('change'))});
-ok(await p.evaluate(()=>!document.querySelector('#tggo').disabled),'동의에 체크하면 시작 버튼 켜짐');
+ok(tg.off&&/무관용 원칙/.test(tg.txt)&&/24시간 이내/.test(tg.txt)&&/이용약관 동의/.test(tg.txt),'약관 화면: 무관용·24시간 조항, 처음엔 버튼 꺼짐');
+await p.evaluate(()=>{const c=document.querySelector('#tgt');c.checked=true;c.dispatchEvent(new Event('change'))});
+ok(await p.evaluate(()=>document.querySelector('#tggo').disabled&&!document.querySelector('#tgall').checked),'필수 하나만 체크하면 아직 꺼짐');
+await p.evaluate(()=>{const c=document.querySelector('#tgp');c.checked=true;c.dispatchEvent(new Event('change'))});
+ok(await p.evaluate(()=>!document.querySelector('#tggo').disabled&&document.querySelector('#tgall').checked),'필수 둘 다 체크하면 켜지고 "모두 동의"도 체크됨');
+await p.evaluate(()=>{const c=document.querySelector('#tgall');c.checked=false;c.dispatchEvent(new Event('change'))});
+ok(await p.evaluate(()=>document.querySelector('#tggo').disabled&&!document.querySelector('#tgt').checked),'모두 동의를 풀면 다 풀림');
+const out=await p.evaluate(()=>{const b=document.querySelector('#tgout'),r=b.getBoundingClientRect(),cs=getComputedStyle(b);return {mid:Math.abs((r.left+r.right)/2-innerWidth/2)<4,bg:cs.backgroundColor}});
+ok(out.mid&&/rgba\(0, 0, 0, 0\)|transparent/.test(out.bg),'로그아웃은 가운데, 배경 없음 '+JSON.stringify(out));
 await p.evaluate(()=>renderBanned());await W(200);
 ok(await p.evaluate(()=>/이용이 제한된/.test(document.body.textContent)&&!!document.querySelector('a[href^="mailto:contact@candid-feed.com"]')),'정지 화면에 안내·연락처');
 ok(errs.length===0,'자바스크립트 오류 없음'+(errs.length?': '+errs.join(' | '):''));
