@@ -71,7 +71,6 @@
  "질문": "Question",
  "{name}님이 <b>'{mission}'</b>을(를) 부탁했어요": "{name} asked for <b>“{mission}”</b>",
  "사진·영상 선택": "Choose photos·videos",
- "여러 장 가능(최대 10장) · 영상은 10초까지": "Up to 10 · videos up to 10s",
  "{name}에게 한마디…": "Say something to {name}…",
  "이 표정 레전드 ㅋㅋ": "Legendary face lol",
  "인생샷 인정 📸": "Best shot ever 📸",
@@ -965,4 +964,8 @@
  "iCloud에서 받는 중 {p}%": "Downloading from iCloud {p}%",
  "사진을 올릴 화면을 먼저 열어 주세요": "Open a screen where you can add photos first",
  "사진이나 영상만 올릴 수 있어요": "Only photos or videos can be added",
+ "여러 장 가능(최대 10장) · 영상은 30초까지": "Up to 10 · videos up to 30s",
+ "아래 영상을 옆으로 밀어 위치를 고르고, 양쪽 손잡이로 길이를 맞춰요 · 최대 {n}초": "Slide the video strip to pick a spot, then drag the handles to set the length · up to {n}s",
+ "이 브라우저에서는 영상을 재생할 수 없어요": "This browser can't play this video",
+ "candid. 앱이나 다른 브라우저에서 볼 수 있어요": "You can watch it in the candid. app or another browser",
 };

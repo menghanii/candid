@@ -14,6 +14,8 @@ rm -rf .site; mkdir -p .site .fixtures/ten
 cp "$ROOT/index.html" "$ROOT/demo.js" .site/; cp -R "$ROOT/i18n" .site/i18n
 [ -f .fixtures/vtest.mp4 ] || ffmpeg -loglevel error -y -f lavfi -i testsrc=size=360x640:rate=30 -f lavfi -i sine=frequency=440 -t 4 -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest .fixtures/vtest.mp4
 cp .fixtures/vtest.mp4 .site/
+[ -f .fixtures/long90.mp4 ] || ffmpeg -loglevel error -y -f lavfi -i testsrc2=size=360x640:rate=30 -f lavfi -i sine=frequency=330 -t 90 -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest .fixtures/long90.mp4
+[ -f .fixtures/short8.mp4 ] || ffmpeg -loglevel error -y -f lavfi -i testsrc2=size=360x640:rate=30 -t 8 -c:v libx264 -pix_fmt yuv420p .fixtures/short8.mp4
 [ -f .fixtures/ten/p10.jpg ] || python3 -I -c "
 from PIL import Image, ImageDraw, ImageFont
 import sys
@@ -26,7 +28,7 @@ lsof -ti tcp:$PORT -sTCP:LISTEN | while read p; do ps -p $p -o command= | grep -
 python3 -m http.server $PORT -d .site >/dev/null 2>&1 & SRV=$!
 trap 'kill $SRV 2>/dev/null' EXIT
 for i in $(seq 1 30); do curl -s -o /dev/null "http://localhost:$PORT/" && break; sleep .3; done
-LIST="${*:-fulltest vidtest sorttest epmtest stktest hinttest avsave pbantest pbfit swipetest pushtest warptest gcovertest toptest cmtpeek droptest seventest:chromium seventest:webkit peektest:chromium peektest:webkit}"
+LIST="${*:-fulltest vidtest sorttest epmtest stktest hinttest avsave pbantest pbfit swipetest pushtest warptest gcovertest toptest cmtpeek droptest trimtest seventest:chromium seventest:webkit peektest:chromium peektest:webkit}"
 FAIL=0
 for t in $LIST; do
   f="${t%%:*}"; a=""; [ "$t" != "$f" ] && a="${t#*:}"

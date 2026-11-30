@@ -697,12 +697,26 @@
   .trim-head { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:10px; font-size:13px; }
   .trim-head span { color:var(--accent); font-weight:700; font-variant-numeric:tabular-nums; }
   .trim small { display:block; margin-top:8px; color:var(--sub); font-size:11px; }
-  .trim-bar { position:relative; height:36px; border-radius:10px; background:repeating-linear-gradient(90deg, color-mix(in srgb, var(--fg) 14%, transparent) 0 2px, transparent 2px 10px), var(--card); }
-  .trim-sel { position:absolute; top:0; bottom:0; border:3px solid var(--accent); border-radius:10px; background:color-mix(in srgb, var(--accent) 18%, transparent); pointer-events:none; }
-  .trim-bar .tr { position:absolute; inset:0; width:100%; height:100%; margin:0; background:none; pointer-events:none; -webkit-appearance:none; appearance:none; }
-  .trim-bar .tr::-webkit-slider-thumb { -webkit-appearance:none; pointer-events:auto; width:18px; height:40px; border-radius:6px; background:var(--accent); border:2px solid #fff; box-shadow:0 2px 6px rgba(0,0,0,.3); cursor:ew-resize; }
-  .trim-bar .tr::-moz-range-thumb { pointer-events:auto; width:18px; height:40px; border-radius:6px; background:var(--accent); border:2px solid #fff; cursor:ew-resize; }
-  .trim-bar .tr::-webkit-slider-runnable-track { background:none; height:100%; }
+  /* 긴 영상: 바 전체가 최대 길이(30초) 창이고 아래 영상 띠를 좌우로 밀어 위치를 고름(인스타·틱톡처럼). 위 얇은 줄 = 전체에서 지금 위치 */
+  .trim-ov { position:relative; height:4px; margin:0 0 10px; border-radius:2px; background:color-mix(in srgb, var(--fg) 12%, transparent); }
+  .trim-ov[hidden] { display:none; }
+  .trim-ov i { position:absolute; top:0; bottom:0; border-radius:2px; background:var(--accent); }
+  .trim-bar { position:relative; height:48px; margin:0 14px; }
+  .trim-view { position:absolute; inset:0; overflow-x:auto; overflow-y:hidden; border-radius:8px; background:var(--card); scrollbar-width:none; overscroll-behavior-x:contain; touch-action:pan-x; }
+  .trim-view::-webkit-scrollbar { display:none; }
+  .trim-strip { position:relative; height:100%; }
+  .trim-strip canvas { position:absolute; top:0; height:100%; }
+  .trim-dim { position:absolute; top:0; bottom:0; background:rgba(0,0,0,.45); pointer-events:none; }
+  .trim-dim.l { left:0; border-radius:8px 0 0 8px; } .trim-dim.r { right:0; border-radius:0 8px 8px 0; }
+  .trim-sel { position:absolute; top:-3px; bottom:-3px; border:3px solid var(--accent); border-left-width:0; border-right-width:0; pointer-events:none; }
+  .trim-sel .th { position:absolute; top:-3px; bottom:-3px; width:14px; background:var(--accent); pointer-events:auto; touch-action:none; cursor:ew-resize; }
+  .trim-sel .th::after { content:""; position:absolute; left:5px; top:35%; bottom:35%; width:4px; border-radius:2px; background:#fff; }
+  .trim-sel .th[data-h="a"] { left:-14px; border-radius:6px 0 0 6px; } .trim-sel .th[data-h="b"] { right:-14px; border-radius:0 6px 6px 0; }
+  /* HEVC 영상을 재생 못 하는 브라우저: 대표 사진 + 안내 */
+  .vnope { position:relative; width:100%; height:100%; }
+  .vnope img { width:100%; height:100%; object-fit:cover; display:block; }
+  .vnope p { position:absolute; left:12px; right:12px; bottom:12px; margin:0; padding:10px 12px; border-radius:12px; background:rgba(0,0,0,.62); color:#fff; font-size:13px; font-weight:600; line-height:1.4; text-align:center; }
+  .vnope small { display:block; font-weight:400; opacity:.8; font-size:11px; margin-top:2px; }
   /* 릴스: 하트 위 피드 주인 프로필 (누르면 친구 피드로) */
   /* 무료 스티커: 이모지 + 미니 아이템(그림) */
   .pst svg { display:block; height:1.4em; width:auto; overflow:visible; }
@@ -4860,7 +4874,7 @@ async function openCompose(mi = 0, asked = false, mode = 'media', pick = false) 
     <div class="cmp-body">
       <nav class="cmp-modes intop" role="tablist"><button data-mode="media" role="tab">${t('사진·영상')}</button><button data-mode="poll" role="tab">${t('투표')}</button><button data-mode="question" role="tab">${t('질문')}</button></nav>
       <section data-sec="media">
-        <label class="cmp-media" id="pick"><span class="cmp-empty">${I.camera}<b>${t('사진·영상 선택')}</b><small>${t('여러 장 가능(최대 10장) · 영상은 10초까지')}</small></span><input type="file" accept="image/*,video/*" id="file" multiple hidden></label>
+        <label class="cmp-media" id="pick"><span class="cmp-empty">${I.camera}<b>${t('사진·영상 선택')}</b><small>${t('여러 장 가능(최대 10장) · 영상은 30초까지')}</small></span><input type="file" accept="image/*,video/*" id="file" multiple hidden></label>
         <div class="trim" id="trim" hidden></div>
         <div class="mtools" id="mtools" hidden><div class="mstrip" id="mstrip"></div></div>
         ${IN_APP && window.Capacitor?.isPluginAvailable?.('MediaPicker') ? `<button type="button" class="camb" id="camb">${I.camera}<span>${t('카메라로 찍기')}</span></button>` : ''}
@@ -4983,28 +4997,80 @@ async function openCompose(mi = 0, asked = false, mode = 'media', pick = false) 
       const m = media[curIdx()], box = $('#trim');
       if (!m || m.kind !== 'video' || !(m.duration > 1)) { box.hidden = true; return; }
       box.hidden = false;
-      const D = m.duration, fmt = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+      const D = m.duration, MX = MAX_VIDEO_SEC, win = Math.min(D, MX), long = D > MX + 0.05;
+      const fmt = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
       box.innerHTML = `<div class="trim-head"><b>${t('영상 구간')}</b><span id="trimv"></span></div>
-        <div class="trim-bar"><div class="trim-sel" id="tsel"></div>
-          <input type="range" class="tr" id="ta" min="0" max="${D}" step="0.1" value="${m.start}" aria-label="${t('시작')}">
-          <input type="range" class="tr" id="tb" min="0" max="${D}" step="0.1" value="${m.end}" aria-label="${t('끝')}"></div>
-        <small>${t('양쪽 손잡이를 끌어 올릴 부분을 골라요 · 최대 {n}초', { n: MAX_VIDEO_SEC })}</small>`;
-      const ta = box.querySelector('#ta'), tb = box.querySelector('#tb'), v = curVideoEl();
-      const paint = () => {
-        box.querySelector('#tsel').style.left = (m.start / D * 100) + '%';
-        box.querySelector('#tsel').style.width = ((m.end - m.start) / D * 100) + '%';
-        box.querySelector('#trimv').textContent = `${fmt(m.start)} – ${fmt(m.end)} · ${t('{s}초', { s: Math.round((m.end - m.start) * 10) / 10 })}`;
-        const badge = (pk.querySelectorAll('.slide')[curIdx()] || pk).querySelector('.vbadge'); if (badge) badge.textContent = t('{s}초', { s: Math.round((m.end - m.start) * 10) / 10 });
-      };
-      const onMove = which => {
-        let a = +ta.value, b = +tb.value;
-        if (which === 'a') { a = Math.min(a, b - 1); if (b - a > MAX_VIDEO_SEC) b = a + MAX_VIDEO_SEC; }
-        else { b = Math.max(b, a + 1); if (b - a > MAX_VIDEO_SEC) a = b - MAX_VIDEO_SEC; }
-        m.start = Math.max(0, a); m.end = Math.min(D, b); ta.value = m.start; tb.value = m.end;
-        if (v) { v.currentTime = which === 'a' ? m.start : Math.max(m.start, m.end - 1); }
+        <div class="trim-ov"${long ? '' : ' hidden'}><i id="tov"></i></div>
+        <div class="trim-bar"><div class="trim-view" id="tview"><div class="trim-strip" id="tstrip"></div></div>
+          <div class="trim-dim l" id="tdl"></div><div class="trim-dim r" id="tdr"></div>
+          <div class="trim-sel" id="tsel"><b class="th" data-h="a" role="slider" aria-label="${t('시작')}"></b><b class="th" data-h="b" role="slider" aria-label="${t('끝')}"></b></div></div>
+        <small>${long ? t('아래 영상을 옆으로 밀어 위치를 고르고, 양쪽 손잡이로 길이를 맞춰요 · 최대 {n}초', { n: MX }) : t('양쪽 손잡이를 끌어 올릴 부분을 골라요 · 최대 {n}초', { n: MX })}</small>`;
+      // 화면 모델: 바 너비 = 최대 길이(짧은 영상은 전체 길이). 영상 띠를 밀면 위치가, 손잡이를 끌면 길이가 바뀜
+      const view = box.querySelector('#tview'), strip = box.querySelector('#tstrip'), sel = box.querySelector('#tsel'), v = curVideoEl();
+      const W = view.clientWidth || 300, pps = W / win; // 1초당 픽셀
+      strip.style.width = Math.round(D * pps) + 'px';
+      let L = Math.max(1, Math.min(MX, m.end - m.start)); // 고른 길이(초)
+      view.scrollLeft = Math.min(m.start * pps, D * pps - W);
+      let ox = Math.max(0, Math.min(W - L * pps, m.start * pps - view.scrollLeft)); // 고른 구간의 화면 속 왼쪽 위치(px)
+      let seekRaf = 0;
+      const sync = which => {
+        m.start = Math.max(0, Math.min(D - L, (view.scrollLeft + ox) / pps)); m.end = Math.min(D, m.start + L);
+        if (v && !seekRaf) seekRaf = requestAnimationFrame(() => { seekRaf = 0; try { v.currentTime = which === 'b' ? Math.max(m.start, m.end - 1) : m.start; } catch {} });
         paint();
       };
-      ta.oninput = () => onMove('a'); tb.oninput = () => onMove('b');
+      const paint = () => {
+        const x1 = ox, x2 = ox + L * pps;
+        Object.assign(sel.style, { left: x1 + 'px', width: (x2 - x1) + 'px' });
+        box.querySelector('#tdl').style.width = x1 + 'px'; box.querySelector('#tdr').style.width = Math.max(0, W - x2) + 'px';
+        if (long) Object.assign(box.querySelector('#tov').style, { left: (m.start / D * 100) + '%', width: (L / D * 100) + '%' });
+        const sec = Math.round((m.end - m.start) * 10) / 10;
+        box.querySelector('#trimv').textContent = `${fmt(m.start)} – ${fmt(m.end)} · ${t('{s}초', { s: sec })}`;
+        sel.querySelectorAll('.th').forEach(h => h.setAttribute('aria-valuetext', `${fmt(m.start)} – ${fmt(m.end)}`));
+        const badge = (pk.querySelectorAll('.slide')[curIdx()] || pk).querySelector('.vbadge'); if (badge) badge.textContent = t('{s}초', { s: sec });
+      };
+      view.addEventListener('scroll', () => sync('a'), { passive: true });
+      // 마우스(PC)로는 띠를 잡고 끌어서 밀기(터치는 기본 스크롤)
+      view.addEventListener('pointerdown', e => {
+        if (e.pointerType !== 'mouse') return;
+        const x0 = e.clientX, s0 = view.scrollLeft; try { view.setPointerCapture(e.pointerId); } catch {}
+        const mv = ev => { view.scrollLeft = s0 - (ev.clientX - x0); };
+        const up = () => { view.removeEventListener('pointermove', mv); view.removeEventListener('pointerup', up); view.removeEventListener('pointercancel', up); };
+        view.addEventListener('pointermove', mv); view.addEventListener('pointerup', up); view.addEventListener('pointercancel', up);
+      });
+      // 손잡이: 왼쪽 = 시작(끝은 그대로), 오른쪽 = 끝. 최소 1초, 창 밖으로는 못 나감
+      sel.querySelectorAll('.th').forEach(h => h.addEventListener('pointerdown', e => {
+        e.preventDefault(); e.stopPropagation(); try { h.setPointerCapture(e.pointerId); } catch {}
+        const which = h.dataset.h, left = view.getBoundingClientRect().left;
+        const mv = ev => {
+          const x = ev.clientX - left, end = ox + L * pps;
+          if (which === 'a') { ox = Math.max(0, Math.min(x, end - pps)); L = (end - ox) / pps; }
+          else { L = (Math.max(ox + pps, Math.min(x, W)) - ox) / pps; }
+          L = Math.min(MX, L); sync(which);
+        };
+        const up = () => { h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up); };
+        h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
+      }));
+      // 영상 띠 그림: 화면에 보이는 곳부터 차례로 장면을 뽑아 채움(최대 60장)
+      const tile = 40, n = Math.max(1, Math.min(60, Math.ceil(D * pps / tile))), tw = D * pps / n, token = (box._tok = {});
+      (async () => {
+        const fv = document.createElement('video'); fv.muted = true; fv.playsInline = true; fv.preload = 'auto'; fv.src = m.previewUrl;
+        Object.assign(fv.style, { position: 'fixed', left: '0', top: '0', width: '2px', height: '2px', opacity: '0.01', pointerEvents: 'none', zIndex: '-1' });
+        document.body.appendChild(fv);
+        try {
+          await withTimeout(new Promise((r, j) => { fv.onloadeddata = r; fv.onerror = j; }), 8000);
+          const mid = (view.scrollLeft + W / 2) / tw, order = [...Array(n).keys()].sort((x, y) => Math.abs(x - mid) - Math.abs(y - mid));
+          const dpr = Math.min(2, devicePixelRatio || 1), H = Math.round(48 * dpr), cw = Math.max(1, Math.ceil(tw * dpr));
+          for (const i of order) {
+            if (box._tok !== token || !box.isConnected) break;
+            await withTimeout(new Promise(r => { fv.onseeked = r; fv.currentTime = Math.min(D - 0.05, (i + 0.5) * tw / pps); }), 2500).catch(() => {});
+            const c = document.createElement('canvas'); c.width = cw; c.height = H;
+            const vw = fv.videoWidth || cw, vh = fv.videoHeight || H, z = Math.max(cw / vw, H / vh); // 칸을 꽉 채우게 가운데를 잘라 그림
+            c.getContext('2d').drawImage(fv, (vw - cw / z) / 2, (vh - H / z) / 2, cw / z, H / z, 0, 0, cw, H);
+            Object.assign(c.style, { left: (i * tw) + 'px', width: Math.ceil(tw) + 'px' });
+            strip.appendChild(c);
+          }
+        } catch {} finally { fv.removeAttribute('src'); fv.load?.(); fv.remove(); }
+      })();
       // 미리보기는 고른 구간만 반복
       if (v && !v._trimLoop) { v._trimLoop = true; v.addEventListener('timeupdate', () => { const mm = media[curIdx()]; if (mm?.kind === 'video' && (v.currentTime >= mm.end || v.currentTime < mm.start - 0.3)) v.currentTime = mm.start; }); }
       paint();
@@ -5090,7 +5156,7 @@ async function openCompose(mi = 0, asked = false, mode = 'media', pick = false) 
           status(t('올리는 중{tag}…', { tag }));
           const id = crypto.randomUUID();
           const dir = GT ? GT.id : S.uid; // 그룹은 그룹 폴더에
-          const path = `${dir}/${id}.${extOf(main)}`, tpath = `${dir}/${id}_t.${extOf(m.thumb)}`;
+          const path = `${dir}/${id}${main.hevc ? '_h' : ''}.${extOf(main)}`, tpath = `${dir}/${id}_t.${extOf(m.thumb)}`; // _h = HEVC 영상
           await Promise.all([uploadBlob(path, main), uploadBlob(tpath, m.thumb)]);
           list.push({ p: path, t: tpath, k: m.kind });
         }
@@ -5773,8 +5839,12 @@ function seamlessLoop(v) {
   v.addEventListener('ended', () => { v.currentTime = 0; v.play().catch(() => {}); }); // 길이를 모르는 영상 등 대비
 }
 document.addEventListener('play', e => { if (e.target.tagName === 'VIDEO') seamlessLoop(e.target); }, true);
+// HEVC(파일 이름 끝 _h.mp4) 영상을 이 브라우저가 틀 수 있는지(앱·Safari·대부분의 Chrome 은 됨. 오래된 PC·Firefox 등은 안 될 수 있음)
+const HEVC_OK = (() => { if (IN_APP) return true; try { const c = 'video/mp4; codecs="hvc1.1.6.L93.B0"'; return !!document.createElement('video').canPlayType(c) || !!window.MediaSource?.isTypeSupported?.(c); } catch { return true; } })();
+const isHevc = p => /_h\.mp4$/i.test(p || '');
 // 사진·영상 한 장
 function mediaEl(m, mode, alt) {
+  if (m.k === 'video' && isHevc(m.p) && !HEVC_OK) return `<div class="vnope"><img src="${photoUrl(m.t || m.p)}" alt="${alt}"><p>${t('이 브라우저에서는 영상을 재생할 수 없어요')}<small>${t('candid. 앱이나 다른 브라우저에서 볼 수 있어요')}</small></p></div>`;
   if (m.k === 'video') return mode === 'reel'
     ? `<video src="${photoUrl(m.p)}" poster="${photoUrl(m.t || m.p)}" muted playsinline loop preload="none"></video>`
     : `<video src="${photoUrl(m.p)}" poster="${photoUrl(m.t || m.p)}" controls playsinline muted loop></video>`;
@@ -6762,7 +6832,7 @@ function editPostText(id) {
           if (m.kind === 'video') main = await compressVideo(m, q => status(t('영상 줄이는 중{tag} {p}%', { tag, p: Math.round(q * 100) })));
           status(t('올리는 중{tag}…', { tag }));
           const uid = crypto.randomUUID(), dir = p.group_id || p.owner_id;
-          const path = `${dir}/${uid}.${extOf(main)}`, tpath = `${dir}/${uid}_t.${extOf(m.thumb)}`;
+          const path = `${dir}/${uid}${main.hevc ? '_h' : ''}.${extOf(main)}`, tpath = `${dir}/${uid}_t.${extOf(m.thumb)}`;
           await Promise.all([uploadBlob(path, main), uploadBlob(tpath, m.thumb)]);
           list.push({ p: path, t: tpath, k: m.kind });
         }
@@ -6982,7 +7052,7 @@ async function decodeFile(file) {
 function loadImg(src) { return new Promise((ok, no) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = e => { const f = !i.dataset.mfb && mediaFallback(src); if (f) { i.dataset.mfb = '1'; i.src = f; } else no(e); }; i.src = src; }); }
 
 // ---------- 미디어 최적화 (업로드 전 휴대폰에서 압축) ----------
-const MAX_VIDEO_SEC = 10;
+const MAX_VIDEO_SEC = 30; // 영상은 고른 구간 최대 30초
 // 캔버스를 이미지로: WebP 지원 기기는 WebP(더 작음), 아니면 JPEG
 // WebP 로 저장 못 하는 브라우저(iPhone Safari)는 PNG 를 만들어 버려서 매번 헛일 → 한 번 확인하면 다음부턴 바로 JPEG
 let WEBP_OK = null;
@@ -7315,13 +7385,13 @@ async function nativePick(useCamera) {
     return { kind: 'video', nativePath: it.path, duration: it.duration, w: it.width, h: it.height, thumb, previewUrl: window.Capacitor.convertFileSrc(it.path), main: null };
   }));
 }
-// 영상 압축: 고른 구간(최대 10초)만 720p·약 1.6Mbps 로 다시 인코딩
+// 영상 압축: 고른 구간(최대 30초)만 다시 인코딩. iOS 앱은 HEVC(H.265), 웹은 긴 쪽 720px·약 1.6Mbps(H.264/WebM)
 async function compressVideo(meta, onProgress) {
-  if (meta.nativePath) { // iOS 앱: iPhone 영상 변환으로 구간만 잘라 720p MP4
+  if (meta.nativePath) { // iOS 앱: iPhone 영상 변환으로 구간만 잘라 HEVC MP4(못 만드는 기기는 H.264)
     onProgress?.(0.3);
     const r = await capPlugin('MediaPicker').exportVideo({ path: meta.nativePath, start: meta.start || 0, end: meta.end ?? meta.duration });
     onProgress?.(1);
-    return capFile(r.path, 'video/mp4');
+    const f = await capFile(r.path, 'video/mp4'); f.hevc = r.codec === 'hevc'; return f;
   }
   const dur = meta.duration || MAX_VIDEO_SEC;
   const start = Math.max(0, meta.start || 0), end = Math.min(meta.end ?? dur, start + MAX_VIDEO_SEC), len = Math.max(0.5, end - start);

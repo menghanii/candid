@@ -114,28 +114,38 @@ public class MediaPickerPlugin: CAPPlugin, CAPBridgedPlugin, PHPickerViewControl
     }
 
     // ---------- 영상 자르기·줄이기 ----------
-    // 구간만 잘라 720p·약 2.5Mbps H.264 + AAC 로 다시 만듦(10초 ≈ 3MB). 9MB 를 넘으면 540p·1.5Mbps 로 한 번 더
+    // 구간(최대 30초)만 잘라 HEVC(긴 쪽 1280px·평균 1.8Mbps·1초 상한 3Mbps) + AAC 로 다시 만듦(10초 ≈ 2.2MB, 같은 화질의 H.264 보다 약 1/3 작음)
+    // 길면 상한을 낮춰 파일이 9MB 안에 들게 함. 그래도 넘으면 긴 쪽 960px 로 한 번 더. HEVC 를 못 만드는 기기면 예전처럼 H.264
     @objc func exportVideo(_ call: CAPPluginCall) {
         guard let path = call.getString("path") else { call.reject("bad_args"); return }
         let asset = AVURLAsset(url: URL(fileURLWithPath: path))
         let dur = CMTimeGetSeconds(asset.duration)
         let start = max(0, call.getDouble("start") ?? 0)
-        let end = min(dur, call.getDouble("end") ?? dur, start + 10)
+        let end = min(dur, call.getDouble("end") ?? dur, start + 30)
         let range = CMTimeRange(start: CMTime(seconds: start, preferredTimescale: 600),
                                 end: CMTime(seconds: max(end, start + 0.5), preferredTimescale: 600))
+        let len = max(0.5, end - start)
+        let cap = min(3_000_000, Int(8.5 * 1024 * 1024 * 8 / len) - 128_000), avg = min(1_800_000, cap * 6 / 10)
+        let sizeOf = { (u: URL) in (try? FileManager.default.attributesOfItem(atPath: u.path)[.size] as? Int) ?? 0 }
         let out1 = newFile("mp4")
-        transcode(asset, range, to: out1) { ok in
-            let size = (try? FileManager.default.attributesOfItem(atPath: out1.path)[.size] as? Int) ?? 0
-            if ok && size <= 9 * 1024 * 1024 { call.resolve(["path": out1.path]); return }
-            try? FileManager.default.removeItem(at: out1) // 너무 커서 안 쓰는 첫 결과
+        transcode(asset, range, to: out1, bitrate: avg, cap: cap, hevc: true) { ok in
+            if ok && sizeOf(out1) <= 9 * 1024 * 1024 { call.resolve(["path": out1.path, "codec": "hevc"]); return }
+            try? FileManager.default.removeItem(at: out1) // 너무 크거나 실패한 첫 결과
             let out2 = self.newFile("mp4")
-            self.transcode(asset, range, to: out2, maxSide: 960, bitrate: 1_500_000) { ok2 in
-                ok2 ? call.resolve(["path": out2.path]) : call.reject("export_failed")
+            if ok { // 너무 큼 → 작게 한 번 더
+                self.transcode(asset, range, to: out2, maxSide: 960, bitrate: avg * 2 / 3, cap: cap * 2 / 3, hevc: true) { ok2 in
+                    ok2 ? call.resolve(["path": out2.path, "codec": "hevc"]) : call.reject("export_failed")
+                }
+                return
+            }
+            // HEVC 를 못 만드는 기기 → H.264(길이에 맞춘 비트레이트)
+            self.transcode(asset, range, to: out2, bitrate: min(2_500_000, cap * 8 / 10), cap: cap, hevc: false) { ok2 in
+                ok2 && sizeOf(out2) <= 9 * 1024 * 1024 ? call.resolve(["path": out2.path, "codec": "h264"]) : call.reject("export_failed")
             }
         }
     }
 
-    private func transcode(_ asset: AVAsset, _ range: CMTimeRange, to out: URL, maxSide: CGFloat = 1280, bitrate: Int = 2_500_000, done: @escaping (Bool) -> Void) {
+    private func transcode(_ asset: AVAsset, _ range: CMTimeRange, to out: URL, maxSide: CGFloat = 1280, bitrate: Int, cap: Int, hevc: Bool, done: @escaping (Bool) -> Void) {
         guard let vtrack = asset.tracks(withMediaType: .video).first else { done(false); return }
         let atrack = asset.tracks(withMediaType: .audio).first
         do {
@@ -145,9 +155,12 @@ public class MediaPickerPlugin: CAPPlugin, CAPBridgedPlugin, PHPickerViewControl
             let w = Int(nat.width * k / 2) * 2, h = Int(nat.height * k / 2) * 2
             let vOut = AVAssetReaderTrackOutput(track: vtrack, outputSettings: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange])
             vOut.alwaysCopiesSampleData = false; reader.add(vOut)
-            let vIn = AVAssetWriterInput(mediaType: .video, outputSettings: [
-                AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: w, AVVideoHeightKey: h,
-                AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: bitrate, AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel, AVVideoMaxKeyFrameIntervalKey: 60]])
+            // 평균 비트레이트 + 1초 상한(DataRateLimits): 움직임 많은 장면에서 목표를 크게 넘기지 않게
+            var comp: [String: Any] = [AVVideoAverageBitRateKey: bitrate, AVVideoMaxKeyFrameIntervalKey: 60, "DataRateLimits": [cap / 8, 1]]
+            if !hevc { comp[AVVideoProfileLevelKey] = AVVideoProfileLevelH264HighAutoLevel }
+            let vset: [String: Any] = [AVVideoCodecKey: hevc ? AVVideoCodecType.hevc : AVVideoCodecType.h264, AVVideoWidthKey: w, AVVideoHeightKey: h, AVVideoCompressionPropertiesKey: comp]
+            let vIn = AVAssetWriterInput(mediaType: .video, outputSettings: vset)
+            guard writer.canAdd(vIn) else { done(false); return }
             vIn.transform = vtrack.preferredTransform; vIn.expectsMediaDataInRealTime = false; writer.add(vIn)
             var aPair: (AVAssetWriterInput, AVAssetReaderTrackOutput)?
             if let at = atrack {
@@ -198,7 +211,7 @@ public class MediaPickerPlugin: CAPPlugin, CAPBridgedPlugin, PHPickerViewControl
     }
 
     // ---------- 카메라로 바로 찍기 ----------
-    // 사진 또는 영상(최대 10초)을 찍으면 고르기와 같은 모양(items)으로 돌려줌
+    // 사진 또는 영상(최대 30초)을 찍으면 고르기와 같은 모양(items)으로 돌려줌
     @objc func camera(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
             guard UIImagePickerController.isSourceTypeAvailable(.camera) else { call.reject("no_camera", "no_camera"); return }
@@ -206,7 +219,7 @@ public class MediaPickerPlugin: CAPPlugin, CAPBridgedPlugin, PHPickerViewControl
             let vc = UIImagePickerController()
             vc.sourceType = .camera
             vc.mediaTypes = [UTType.image.identifier, UTType.movie.identifier]
-            vc.videoMaximumDuration = 10
+            vc.videoMaximumDuration = 30
             vc.videoQuality = .typeHigh
             vc.delegate = self
             self.camCall = call
@@ -393,7 +406,7 @@ public class MediaPickerPlugin: CAPPlugin, CAPBridgedPlugin, PHPickerViewControl
         return ["kind": "image", "path": mp, "thumbPath": tp, "editPath": ep, "width": Int(main.size.width), "height": Int(main.size.height)]
     }
 
-    // 영상: 기기에 있으면 원본을 복사하지 않고 그대로 씀(올릴 때 고른 10초만 잘라 720p 로 만듦)
+    // 영상: 기기에 있으면 원본을 복사하지 않고 그대로 씀(올릴 때 고른 구간(최대 30초)만 잘라 HEVC 로 만듦)
     //  iCloud 에만 있으면 720p 판으로 받음(원본 전체를 받지 않음 — 어차피 720p 로 올림) + 진행률 알림
     private var keepAssets = [String: AVAsset]() // 원본 파일을 계속 읽을 수 있게 붙잡아 둠
     private let keepLock = NSLock()
