@@ -59,6 +59,7 @@ create policy "post hides own" on public.post_hides for all to authenticated usi
 drop policy if exists "comment hides own" on public.comment_hides;
 create policy "comment hides own" on public.comment_hides for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
 grant select, insert, delete on public.post_hides, public.comment_hides to authenticated;
+grant select on public.post_hides, public.comment_hides to anon; -- 아래 '숨긴 것 안 보이기' 규칙이 이 표를 읽으므로 로그인 안 한 사람도 읽기 권한이 필요(규칙상 아무것도 안 보임). 없으면 게시물·댓글 보기가 전부 거절됨
 -- 숨긴 것은 나에게 안 보임(모든 화면에 바로)
 drop policy if exists "posts hidden read" on public.posts;
 create policy "posts hidden read" on public.posts as restrictive for select using (
