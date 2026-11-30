@@ -13,8 +13,7 @@ candid. is a photo app where your friends fill your feed — not you.
 The real you, through your friends' cameras, instead of selfies you picked.
 · Friends send photos, videos, polls and questions to your feed
 · Nothing appears until you approve it
-· Share a link and friends can send without signing in
-· They can even send anonymously
+· Ask friends with one link — they send photos right from it
 
 ■ Our feed, filled by just us (private groups)
 An album only your people can see — family, best friends, your club.
@@ -34,14 +33,15 @@ Albums anyone can fill together — events, trips, show-off-your-dog.
 
 ■ Safe by design
 · Choose who sees your feed and who can send to you
-· Report and block — even anonymous senders
+· Hide, report and block offensive posts instantly
+· Profanity and hate speech are filtered automatically
 · Content reported by several people is hidden automatically and reviewed within 24 hours
 · Delete your account anytime in the app
 
 Contact: contact@candid-feed.com
 
 ## Keywords (100)
-photo,feed,friends,shared album,group album,candid,sticker,travel,wedding,anonymous,poll,selfie
+photo,feed,friends,shared album,group album,candid,sticker,travel,wedding,poll,selfie
 
 ## Screenshots (1290×2796, upload to the 6.9" slot) — `appstore/screenshots/en/01~05.png`
 1. Your feed, by your friends

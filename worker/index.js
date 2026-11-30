@@ -65,15 +65,15 @@ export default {
 // 미리보기: 링크 종류(o) · 보낸 사람 언어(l)
 //  o: ask(피드 부탁) · invite(앱 초대) · gi(그룹 초대) · photo(사진 공유) · feed(친구 피드) · group(공개 그룹)
 const OG = {
-  ko: { ask: ['candid. · 사진 보내기', '링크를 누르면 로그인 없이 바로 사진을 보낼 수 있어요.'], invite: ['candid. · 친구가 채우는 피드', '링크로 가입하면 초대한 친구와 바로 친구가 돼요.'],
+  ko: { ask: ['candid. · 사진 보내기', '친구가 채우는 내 피드에 사진을 보내 주세요.'], invite: ['candid. · 친구가 채우는 피드', '링크로 가입하면 초대한 친구와 바로 친구가 돼요.'],
         gi: ['candid. · 그룹 초대', '링크를 누르면 바로 그룹에 들어갈 수 있어요.'], photo: ['candid. · 공유된 사진', '링크를 눌러 사진을 열어 보세요.'],
-        feed: ['candid. · 친구 피드', '피드를 구경하고, 로그인 없이 사진을 보낼 수 있어요.'], group: ['candid. · 공개 그룹', '누구나 구경하고 참여할 수 있어요.'] },
-  en: { ask: ['candid. · Send a photo', 'Tap the link to send a photo — no sign-in needed.'], invite: ['candid. · Your feed, filled by friends', "Sign up with this link and you'll be friends right away."],
+        feed: ['candid. · 친구 피드', '피드를 구경하고 사진을 보내 보세요.'], group: ['candid. · 공개 그룹', '누구나 구경하고 참여할 수 있어요.'] },
+  en: { ask: ['candid. · Send a photo', 'Send a photo to fill a friend\'s feed.'], invite: ['candid. · Your feed, filled by friends', "Sign up with this link and you'll be friends right away."],
         gi: ['candid. · Group invite', 'Tap the link to join the group right away.'], photo: ['candid. · Shared photo', 'Tap the link to open the photo.'],
-        feed: ["candid. · A friend's feed", 'Look around, and send a photo without signing in.'], group: ['candid. · Public group', 'Anyone can look around and join.'] },
-  ja: { ask: ['candid.・写真を送る', 'リンクを押せば、ログインなしですぐ写真を送れます。'], invite: ['candid.・友だちが埋めるフィード', 'このリンクから登録すると、すぐ友だちになれます。'],
+        feed: ["candid. · A friend's feed", 'Look around and send a photo.'], group: ['candid. · Public group', 'Anyone can look around and join.'] },
+  ja: { ask: ['candid.・写真を送る', '友だちのフィードに写真を送ってあげよう。'], invite: ['candid.・友だちが埋めるフィード', 'このリンクから登録すると、すぐ友だちになれます。'],
         gi: ['candid.・グループ招待', 'リンクを押せば、すぐグループに参加できます。'], photo: ['candid.・共有された写真', 'リンクを押して写真を開いてください。'],
-        feed: ['candid.・友だちのフィード', 'フィードを見て、ログインなしで写真を送れます。'], group: ['candid.・公開グループ', '誰でも見て、参加できます。'] },
+        feed: ['candid.・友だちのフィード', 'フィードを見て、写真を送ってみよう。'], group: ['candid.・公開グループ', '誰でも見て、参加できます。'] },
 };
 function ogFor(url) {
   const q = url.searchParams, raw = url.search;
@@ -147,7 +147,7 @@ async function source(env, ctx, ORIGIN, path, range, rkey = path) {
 
 // ---------- 올리기·지우기 (R2) ----------
 // 권한 규칙은 Supabase 저장소 규칙(01·18 SQL)과 같음:
-//  올리기: 개인 폴더(= 프로필 id)는 누구나(로그인 없이 사진 보내기 포함) · 그룹 폴더는 올릴 수 있는 멤버·방장만(can_upload_group_folder)
+//  올리기: 개인 폴더(= 프로필 id)는 로그인한 사람(예전 앱의 로그인 없이 보내기 포함) · 그룹 폴더는 올릴 수 있는 멤버·방장만(can_upload_group_folder)
 //  지우기: 내 폴더(= 내 id)만 · 버릴 파일 정리·일괄 복사는 서버 키로만
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'PUT, POST, OPTIONS', 'Access-Control-Allow-Headers': 'authorization, content-type, x-service-key', 'Access-Control-Max-Age': '86400' };
 const json = (body, status = 200) => Response.json(body, { status, headers: CORS });

@@ -20,7 +20,7 @@ A new account starts with no friends. To see content right away, tap the search 
 User-generated content safeguards (Guideline 1.2):
 - Terms of Service (shown on sign-in) prohibit objectionable content: https://candid-feed.com/terms.html
 - Report: "⋯" menu on any post or comment → 신고하기 (Report); on a user's feed "⋯" → Report
-- Block: user's feed "⋯" → 차단하기 (Block). Photos sent anonymously can be blocked with "⋯" → 이 익명 친구 차단 (Block this anonymous sender)
+- Block: any post's "⋯" → Block [name], or a user's feed "⋯" → 차단하기 (Block). Anonymous posting has been removed; every post comes from a signed-in account.
 - Posts and comments reported by 3 different users are hidden automatically
 - The operator reviews every report within 24 hours and removes violating content and accounts
 - Nothing appears on a user's own feed without their approval

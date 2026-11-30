@@ -18,7 +18,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="candid.">
 <meta property="og:title" content="내 피드 좀 채워줘! 📸 — candid.">
-<meta property="og:description" content="로그인 없이 10초. 네 폰에 있는 내 사진 한 장만 보내줘.">
+<meta property="og:description" content="친구가 채우는 내 피드. 네 폰에 있는 내 사진 한 장만 보내줘.">
 <meta property="og:image" content="https://candid-feed.com/brand/og-v6.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -306,6 +306,15 @@
   .rburst svg { width:110px; height:110px; filter:drop-shadow(0 4px 20px rgba(0,0,0,.35)); }
   .rburst.go { animation:burst .8s cubic-bezier(.2,1.4,.4,1) forwards; }
   @keyframes burst { 0% { opacity:0; transform:translate(-50%,-50%) scale(.4); } 25% { opacity:1; transform:translate(-50%,-50%) scale(1.1); } 70% { opacity:1; transform:translate(-50%,-50%) scale(1); } 100% { opacity:0; transform:translate(-50%,-60%) scale(1); } }
+  .tgate .tg-list { text-align:left; margin:18px 0 20px; padding:16px 18px 16px 34px; border-radius:16px; background:var(--soft); font-size:14px; line-height:1.55; }
+  .tgate .tg-list li + li { margin-top:8px; }
+  .tg-check { display:flex; align-items:flex-start; gap:10px; margin:0 0 16px; text-align:left; font-size:14px; line-height:1.45; }
+  .tg-check input { width:20px; height:20px; flex:none; margin:1px 0 0; accent-color:var(--accent); } .tg-check a { color:var(--accent); }
+  .arow { padding:14px 0; border-top:1px solid var(--line); } .arow:first-child { border-top:0; }
+  .arow-h { font-size:13px; color:var(--sub); } .arow-h b { color:var(--fg); }
+  .arow-b { display:flex; gap:10px; margin:8px 0; font-size:14px; line-height:1.4; } .arow-b img { width:56px; height:56px; object-fit:cover; border-radius:10px; flex:none; }
+  .arow-b small { color:var(--sub); } .arow-b em.ban { font-style:normal; color:#ff453a; font-size:12px; font-weight:700; }
+  .arow-a { display:flex; gap:8px; } .arow-a .btn { flex:1; padding:9px 0; font-size:13px; }
   .rempty { display:flex; align-items:center; justify-content:center; padding:0 32px; text-align:center; }
   /* Candids 끝 카드: 최근 게시물을 다 보면 · 가운데 프로필 + 색색 블루닷이 우주를 떠다님 */
   .reel.rend { display:flex; align-items:center; justify-content:center; text-align:center; overflow:hidden; background:radial-gradient(120% 80% at 50% 45%, #10142a 0%, #05060c 60%, #000 100%); }
@@ -1652,9 +1661,16 @@ function toast(msg, action) {
   clearTimeout(el._h); el._h = setTimeout(() => el.classList.remove('show', 'act'), action ? 5000 : 2000);
 }
 // 사용자에게 보여줄 한국어 에러 문구
+// 욕설·혐오·성적 표현 걸러내기: 서버(48 SQL bad_text)와 같은 목록. 띄어쓰기·기호·숫자를 빼고 소문자로 봄
+const BAD_WORDS = new RegExp('(' + ['씨발', '씨빨', '씨바', '시발놈', '시발년', 'ㅆㅂ', 'ㅅㅂ', 'ㅆㅃ', '병신', '븅신', 'ㅂㅅ', '좆', '좃같', '존나', '개새끼', '개새기', '개색기', '개색끼', '니애미', '니어미', '느금마', '느금', '애미뒤', '에미뒤', '썅', '쌍년', '쌍놈', '미친년', '미친놈', '걸레년', '창녀', '창년', '보짓', '보지털', '자지털', '딸딸이', '섹스', '야동', '한남충', '김치녀', '틀딱', '짱깨', '쪽바리', '흑형', '장애인새끼', '자살해', '죽어라', '뒤져라', '뒈져',
+  'fuck', 'fck', 'shit', 'bitch', 'cunt', 'nigger', 'nigga', 'faggot', 'retard', 'whore', 'slut', 'pussy', 'porn', 'rapist', 'killyourself',
+  '死ね', 'しね', '氏ね', '殺す', 'ころす', 'クソ', 'くそ', 'ちんこ', 'まんこ', 'ガイジ', 'ブス', 'キモい', 'セックス'].join('|') + ')');
+const badText = s => !!s && BAD_WORDS.test(String(s).toLowerCase().replace(/[\s\p{P}\p{S}0-9ㆍ·_]+/gu, ''));
 // 오류 → 사용자 문구(앱 전체 하나): 서버가 알려준 이유 → 연결·로그인·권한 → 그 밖
 function kerr(e) {
   const m = `${e?.message || e || ''} ${e?.code || ''}`;
+  if (/objectionable/.test(m)) return t('부적절한 표현이 있어 올릴 수 없어요');
+  if (/not banned insert|banned/.test(m)) return t('이용이 제한된 계정이에요');
   if (/does not exist|not find|42P01|42883|PGRST20[0-9]/i.test(m)) return t('이 기능은 준비 중이에요. 잠시 후 다시 시도해 주세요');
   if (/send_login_required/.test(m)) return t('이 친구는 로그인한 사람에게만 사진을 받아요');
   if (/send_friends_only/.test(m)) return t('이 친구는 친구로 추가한 사람에게만 사진을 받아요');
@@ -1865,6 +1881,8 @@ async function boot() {
       }
     })(), 10000);
   } catch { return renderError(boot); }
+  if (me && myProf?.banned_at) return renderBanned(); // 이용 정지된 계정(48 SQL)
+  if (me && myProf && !termsOk()) return renderTermsGate(); // 약관에 동의해야 사용(App Store 1.2)
   if (me && myProf && !myProf.onboarded) return renderSetup(true); // 첫 로그인: 프로필 설정
   // 카톡에서 '홈 화면에 추가하기'로 넘어온 경우(?install=1): 주소에서 지우고 설치 안내를 바로
   const wantInstall = new URLSearchParams(location.search).has('install');
@@ -2095,7 +2113,6 @@ async function sendPost(row) {
 async function canSendTo(prof) {
   const pol = prof?.send_policy || 'anyone';
   if (pol === 'login' && !me) { loginSheet(t('{name}님은 로그인한 친구에게만 사진을 받아요', { name: esc(prof.name) })); return false; }
-  if (prof?.allow_anon === false && !me && prof.id !== me?.id) { loginSheet(t('{name}님은 익명으로 받지 않아요. 로그인하면 보낼 수 있어요', { name: esc(prof.name) })); return false; } // 로그인 없이 이름만 적어 보내는 것도 익명
   if (pol === 'friends' && prof.id !== me?.id) {
     if (!me) { loginSheet(t('{name}님은 친구에게만 사진을 받아요', { name: esc(prof.name) })); return false; }
     const { data } = await sb.from('follows').select('follower_id').eq('follower_id', prof.id).eq('followee_id', me.id).maybeSingle();
@@ -2360,6 +2377,70 @@ document.addEventListener('click', e => {
 });
 
 // ---------- 프로필 설정 (첫 로그인 / 편집) ----------
+// ---------- 이용 약속(약관 동의) · 정지 계정 ----------
+const termsKey = () => 'candid_terms_' + (me?.id || '');
+function termsOk() { if (DEMO || myProf?.terms_at) return true; try { return !!localStorage.getItem(termsKey()); } catch { return false; } }
+function renderTermsGate() {
+  $app.innerHTML = `<header class="top"><span class="logo">${LOGO}</span><div class="sp"></div></header>
+    <div class="setup tgate">
+      <div class="empty-dot">${DOT('happy', { size: 72, cls: 'float' })}</div>
+      <h1>${t('candid. 이용 약속')}</h1>
+      <p class="hint">${t('모두가 편하게 쓰도록 꼭 지켜 주세요.')}</p>
+      <ul class="tg-list">
+        <li>${t('불쾌하거나 해로운 콘텐츠(혐오·괴롭힘·성적·폭력·불법)와 다른 사람을 괴롭히는 행동은 절대 허용하지 않아요.')}</li>
+        <li>${t('신고된 콘텐츠는 24시간 안에 확인해 삭제하고, 어긴 계정은 이용을 정지해요.')}</li>
+        <li>${t('욕설·혐오 표현이 들어간 글은 자동으로 걸러져요.')}</li>
+        <li>${t('불쾌한 게시물·댓글은 ⋯ 메뉴에서 바로 숨기거나 신고·차단할 수 있어요.')}</li>
+      </ul>
+      <label class="tg-check"><input type="checkbox" id="tgok"><span>${t('{a}과 {b}에 동의해요', { a: `<a href="${SITE}/terms" target="_blank" rel="noopener">${t('이용약관')}</a>`, b: `<a href="${SITE}/privacy" target="_blank" rel="noopener">${t('개인정보처리방침')}</a>` })}</span></label>
+      <button class="btn primary block" id="tggo" disabled>${t('동의하고 시작하기')}</button>
+      <button class="linkish" id="tgout" style="margin-top:14px">${t('로그아웃')}</button>
+    </div>`;
+  const ok = document.getElementById('tgok'), go = document.getElementById('tggo');
+  ok.onchange = () => { go.disabled = !ok.checked; };
+  document.getElementById('tgout').onclick = () => logout();
+  go.onclick = async () => {
+    go.disabled = true;
+    const at = new Date().toISOString();
+    try { localStorage.setItem(termsKey(), at); } catch {}
+    await sb.from('profiles').update({ terms_at: at }).eq('id', me.id).then(() => {}, () => {}); // 48 SQL 전이면 칸이 없어 이 기기에만 기록
+    if (myProf) myProf.terms_at = at;
+    location.reload();
+  };
+}
+function renderBanned() {
+  $app.innerHTML = `<header class="top"><span class="logo">${LOGO}</span><div class="sp"></div></header>
+    <div class="setup tgate"><div class="empty-dot">${DOT('down', { size: 72 })}</div>
+      <h1>${t('이용이 제한된 계정이에요')}</h1>
+      <p class="hint">${t('이용약관을 어긴 콘텐츠가 확인되어 계정 이용을 정지했어요. 잘못된 조치라고 생각되면 아래로 알려 주세요.')}</p>
+      <a class="btn block" href="mailto:contact@candid-feed.com">contact@candid-feed.com</a>
+      <button class="linkish" style="margin-top:14px" onclick="logout()">${t('로그아웃')}</button></div>`;
+}
+// 문의·신고하기: 앱 안에서 바로 연락처
+function openContact() {
+  sheet(`<div class="shead"><h3>Contact<i class="pd">.</i></h3><button class="icon-btn" aria-label="${t('닫기')}" onclick="closeSheet()">${I.close}</button></div>
+    <p class="hint">${t('부적절한 콘텐츠나 사용자를 발견했거나 도움이 필요하면 알려 주세요. 24시간 안에 확인해요.')}</p>
+    <div class="clist2">
+      ${crowBtn(I.send, 'contact@candid-feed.com', "location.href='mailto:contact@candid-feed.com?subject=' + encodeURIComponent('[candid.] 문의·신고')")}
+      ${crowBtn(I.link, t('고객지원 페이지'), `window.open('${SITE}/support', '_blank')`)}
+    </div>
+    <p class="hint" style="margin-top:12px">${t('게시물·댓글은 ⋯ 메뉴에서 바로 신고하거나 숨길 수 있어요.')}</p>`);
+}
+// 나에게서 게시물 바로 없애기(숨기기·신고 뒤): 지금 화면과 받아 둔 목록에서 빼기
+function dropPostLocally(id) {
+  document.querySelector('.overlay.page')?.dataset.pid === id && document.querySelector('.overlay.page').remove();
+  if (G.posts) G.posts = G.posts.filter(x => x.id !== id);
+  if (HOME.posts) HOME.posts = HOME.posts.filter(x => x.id !== id);
+  if (CACHE.home?.posts) CACHE.home.posts = CACHE.home.posts.filter(x => x.id !== id);
+  if (S.approved) S.approved = S.approved.filter(x => x.id !== id);
+  document.querySelectorAll(`.reel[data-id="${id}"], .grid button[data-pid="${id}"]`).forEach(e => e.remove());
+}
+async function hideForMe(id) {
+  closeSheet();
+  const { error } = await sb.from('post_hides').insert({ post_id: id, user_id: me.id });
+  if (error && !/duplicate|23505/.test(error.message)) return toast(kerr(error));
+  dropPostLocally(id); toast(t('이 게시물을 숨겼어요'));
+}
 function renderSetup(first) {
   const social = https(myProf.social_avatar_url || me.user_metadata?.avatar_url || me.user_metadata?.picture);
   const prov = me.app_metadata?.provider;
@@ -2622,7 +2703,7 @@ function renderLanding(inviter) {
       ${inAppBanner()}
       ${loginButtonsHTML(p)}
       ${inKakao && all.includes('google') ? `<button class="fine linkish" onclick="openExternal()">${t('Google로 하려면 Safari·Chrome에서 열기')}</button>` : ''}
-      ${appFirst ? '' : `<p class="fine">${t('친구는 로그인 없이 사진을 보낼 수 있어요.<br>내가 승인한 사진만 피드에 올라갑니다.')}</p>`}
+      ${appFirst ? '' : `<p class="fine">${t('친구가 내 사진을 보내 줄 수 있어요.<br>내가 승인한 사진만 피드에 올라갑니다.')}</p>`}
       <p class="fine legal-fine">${t('계속하면 {a}과 {b}에 동의하는 것으로 봐요', { a: `<a href="${SITE}/terms" target="_blank" rel="noopener">${t('이용약관')}</a>`, b: `<a href="${SITE}/privacy" target="_blank" rel="noopener">${t('개인정보처리방침')}</a>` })}</p>
 
     </div>`;
@@ -3144,7 +3225,7 @@ function renderBody() {
   if (S.locked) {
     $b.innerHTML = `<div class="empty"><div class="empty-dot">${DOT('look', { cls: 'blink' })}</div><h2>Private<i class="pd">.</i></h2>
       <p>${me ? t('{name}님이 나를 친구로 추가해야 피드를 볼 수 있어요.<br>사진은 지금도 보내줄 수 있어요.', { name: esc(prof.name) })
-        : t('{name}님의 친구만 볼 수 있는 피드예요.<br>사진은 로그인 없이도 보내줄 수 있어요.', { name: esc(prof.name) })}</p></div>`;
+        : t('{name}님의 친구만 볼 수 있는 피드예요.<br>사진은 로그인하면 보내 줄 수 있어요.', { name: esc(prof.name) })}</p></div>`;
     return;
   }
   if (approved.length) {
@@ -3313,7 +3394,7 @@ function openCallFriends() {
   const row = (icon, title, sub, fn) => crowBtn(icon, title, fn, { sub });
   sheet(`<h3>${t('친구 부르기')}</h3><p class="hint">${t('어떤 링크를 보낼까요?')}</p>
     <div class="clist2">
-      ${row(I.share, t('내 피드 채워달라고 부탁하기'), t('받은 친구는 로그인 없이도 사진을 보낼 수 있어요'), 'closeSheet();withMyFeed(shareFeed)')}
+      ${row(I.share, t('내 피드 채워달라고 부탁하기'), t('받은 친구가 링크로 바로 사진을 보낼 수 있어요'), 'closeSheet();withMyFeed(shareFeed)')}
       ${row(I.userPlus, t('앱에 초대하기'), t('가입하면 나와 자동으로 친구가 돼요'), 'closeSheet();setTimeout(openInvite,250)')}
     </div>`);
 }
@@ -3664,6 +3745,7 @@ function mountComments(w, id, ownerId, p) {
   inp.addEventListener('blur', () => setTimeout(hidePop, 150));
   const send = async () => {
     const body = inp.value.trim(); if (!body) return;
+    if (badText(body)) return toast(t('부적절한 표현이 있어 올릴 수 없어요'));
     go.disabled = true;
     const mentions = ments.filter((m, i, a) => body.includes('@' + m.n) && a.findIndex(x => x.id === m.id) === i).map(m => ({ id: m.id, n: m.n }));
     const base = { post_id: id, user_id: me.id, body }, row = { ...base };
@@ -4394,7 +4476,7 @@ function decorateFromReel(postId, el) {
 function shareOther(uid, handle) {
   const url = `${shareUrl(handle ? { handle } : { id: uid })}&m=0${ogTag('feed')}`;
   const name = S.prof?.id === uid ? S.prof.name : t('친구');
-  shareLink({ text: t('{name} 피드 같이 채워 주자! 📸 링크 누르면 로그인 없이 바로 보낼 수 있어.', { name }), url, copied: t('피드 링크를 복사했어요') });
+  shareLink({ text: t('{name} 피드 같이 채워 주자! 📸 링크 누르면 바로 보낼 수 있어.', { name }), url, copied: t('피드 링크를 복사했어요') });
 }
 
 // ---------- 투표·질문 ----------
@@ -4740,6 +4822,8 @@ function openMenu() {
       ${row(I.globe, `${t('언어')} · ${LANGS[LANG]}`, 'closeSheet();setTimeout(openLang,250)')}
       ${DEMO ? '' : row(I.link, t('로그인 방법 연결'), 'openLinks()')}
       ${!installed() && !DEMO ? row(I.phone, t('앱으로 설치 (홈 화면에 추가)'), 'closeSheet();setTimeout(startInstall,250)') : ''}
+      ${row(I.send, t('문의·신고하기'), 'closeSheet();setTimeout(openContact,250)')}
+      ${IS_ADMIN ? row(I.alert, t('관리자 · 신고 처리'), 'closeSheet();setTimeout(openAdminReports,250)') : ''}
       ${IS_ADMIN ? row(I.users || I.user, t('관리자 · 전체 사용자'), 'closeSheet();setTimeout(openAdminUsers,250)') : ''}
     </div>
     <div class="clist2" style="margin-top:12px">${row(I.logout, t('로그아웃'), 'logout()', 'danger')}${DEMO ? '' : row(I.trash, t('계정 삭제'), 'closeSheet();setTimeout(openDeleteAccount,250)', 'danger')}</div>
@@ -4965,6 +5049,28 @@ const FEED_ADS = {
 // ---------- 관리자: 전체 사용자(33 SQL) ----------
 let IS_ADMIN = false;
 async function checkAdmin() { if (!me || DEMO) return; try { const { data } = await sb.rpc('is_admin'); IS_ADMIN = data === true; } catch { IS_ADMIN = false; } } // (sb.rpc 는 .catch 가 없어서 try 로)
+// 관리자 · 신고 처리: 처리 안 한 신고를 대상별로, 삭제 / 삭제+올린 사람 정지 / 문제 없음(48 SQL)
+async function openAdminReports() {
+  const w = sheet(`<div class="shead"><h3>Reports<i class="pd">.</i></h3><button class="icon-btn" aria-label="${t('닫기')}" onclick="closeSheet()">${I.close}</button></div><div id="arl"><p class="hint">${t('불러오는 중…')}</p></div>`);
+  const $l = w.querySelector('#arl');
+  const paint = async () => {
+    const { data, error } = await sb.rpc('admin_reports');
+    if (!w.isConnected) return;
+    if (error) return $l.innerHTML = `<p class="hint">${/not_admin/.test(error.message) ? t('관리자만 볼 수 있어요') : /admin_reports|does not exist|PGRST20/.test(error.message) ? t('관리자 기능 준비 중이에요') : esc(kerr(error))}</p>`;
+    const kindL = { post: t('게시물'), comment: t('댓글'), user: t('사용자') };
+    $l.innerHTML = (data || []).length ? data.map((r, i) => `<div class="arow"><div class="arow-h"><b>${kindL[r.kind] || r.kind}</b> · ${t('신고 {n}건', { n: r.reports })} · <small>${ago(r.last_at)}</small></div>
+      <div class="arow-b">${r.thumb_path || r.image_path ? `<img src="${esc(photoUrl(r.thumb_path || r.image_path))}" alt="">` : ''}<span><b>${esc(r.author_name || '?')}</b>${r.author_banned ? ` <em class="ban">${t('정지됨')}</em>` : ''}<br>${esc((r.body || '').slice(0, 120))}<br><small>${t('사유')}: ${esc(r.reasons || '')}</small></span></div>
+      <div class="arow-a">${r.kind !== 'user' ? `<button class="btn" data-a="remove" data-i="${i}">${t('삭제')}</button>` : ''}<button class="btn danger" data-a="ban" data-i="${i}">${r.kind === 'user' ? t('정지') : t('삭제+정지')}</button><button class="btn" data-a="dismiss" data-i="${i}">${t('문제 없음')}</button></div></div>`).join('')
+      : `<p class="hint" style="text-align:center;padding:24px 0">${t('처리할 신고가 없어요')}</p>`;
+    $l.querySelectorAll('[data-a]').forEach(b => b.onclick = async () => {
+      const r = data[+b.dataset.i], a = b.dataset.a;
+      if (a !== 'dismiss' && !await ask(a === 'ban' ? t('이 콘텐츠를 삭제하고 올린 사람의 이용을 정지할까요?') : t('이 콘텐츠를 삭제할까요?'), { ok: t('확인'), danger: true })) return;
+      const { error } = await sb.rpc('admin_moderate', { p_kind: r.kind, p_target: r.target_id, p_action: a });
+      error ? toast(kerr(error)) : (toast(t('처리했어요')), paint());
+    });
+  };
+  paint();
+}
 async function openAdminUsers() {
   const w = sheet(`<div class="shead"><h3>Users<i class="pd">.</i></h3><button class="icon-btn" aria-label="${t('닫기')}" onclick="closeSheet()">${I.close}</button></div>
     <input class="field" id="auq" placeholder="${t('이름·@아이디·이메일로 거르기')}" autocomplete="off" style="margin-bottom:8px">
@@ -4993,16 +5099,13 @@ function openPrivacy() {
     </div>
     <div class="label" style="margin-top:20px">${t('누가 내 피드에 사진을 보낼 수 있나요?')}</div>
     <div class="gvis" role="radiogroup">
-      <button data-s="anyone" role="radio"><b>${t('누구나')}</b><small>${t('링크를 받은 친구는 로그인 없이도 보낼 수 있어요')}</small></button>
-      <button data-s="login" role="radio"><b>${t('로그인한 사람만')}</b><small>${t('candid. 계정이 있는 사람만 보낼 수 있어요')}</small></button>
+      <button data-s="anyone" role="radio"><b>${t('누구나')}</b><small>${t('candid. 계정이 있는 누구나 보낼 수 있어요')}</small></button>
       <button data-s="friends" role="radio"><b>${t('내 친구만')}</b><small>${t('내가 친구로 추가한 사람만 보낼 수 있어요')}</small></button>
     </div>
-    <button class="crow2 tog" id="anontog" style="margin-top:10px"><span class="ctx"><b>${t('익명으로 받기')}</b><small>${t('끄면 이름을 밝힌 사진만 받아요')}</small></span><i class="sw"></i></button>
     <p class="hint" style="margin-top:12px">${t('어떻게 받든 내가 승인한 사진만 피드에 올라가요. 불쾌한 사진은 ⋯ 메뉴에서 보낸 사람을 차단할 수 있어요.')}</p>`);
   const paint = () => {
     w.querySelectorAll('[data-p]').forEach(b => { const on = (b.dataset.p === '1') === !!myProf?.is_private; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
-    w.querySelectorAll('[data-s]').forEach(b => { const on = b.dataset.s === (myProf?.send_policy || 'anyone'); b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
-    w.querySelector('#anontog').classList.toggle('on', myProf?.allow_anon !== false);
+    w.querySelectorAll('[data-s]').forEach(b => { const on = b.dataset.s === (myProf?.send_policy === 'friends' ? 'friends' : 'anyone'); b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
   };
   paint();
   const saveRecv = async patch => {
@@ -5010,8 +5113,7 @@ function openPrivacy() {
     if (error) return toast(/send_policy|allow_anon/.test(error.message) ? t('이 기능은 준비 중이에요. 잠시 후 다시 시도해 주세요') : kerr(error));
     Object.assign(myProf, patch); CACHE.prof.delete(me.id); if (S.isOwner && S.prof) Object.assign(S.prof, patch); paint(); toast(t('받기 설정을 바꿨어요'));
   };
-  w.querySelectorAll('[data-s]').forEach(b => b.onclick = () => b.dataset.s !== (myProf?.send_policy || 'anyone') && saveRecv({ send_policy: b.dataset.s }));
-  w.querySelector('#anontog').onclick = () => saveRecv({ allow_anon: myProf?.allow_anon === false });
+  w.querySelectorAll('[data-s]').forEach(b => b.onclick = () => b.dataset.s !== (myProf?.send_policy === 'friends' ? 'friends' : 'anyone') && saveRecv({ send_policy: b.dataset.s }));
   w.querySelectorAll('[data-p]').forEach(b => b.onclick = async () => {
     const v = b.dataset.p === '1'; if (v === !!myProf?.is_private) return;
     const { error } = await sb.from('profiles').update({ is_private: v }).eq('id', me.id);
@@ -5070,8 +5172,9 @@ function postItems(id) {
     owner && p.group_id && p.flagged ? it(t('다시 보이게 하기 (신고 기록 지우기)'), `unflagPost('${id}')`) : '',
     !isText(p) && (author || (owner && st === 'approved')) ? it(t('게시물 수정'), later(`editPostText('${id}')`)) : '',
     owner && st === 'hidden' ? it(t('다시 올리기'), `restorePost('${id}')`) : '',
+    !author && !owner && st === 'approved' ? it(t('이 게시물 숨기기'), `hideForMe('${id}')`) : '',
     !author && !owner && st === 'approved' ? it(t('신고하기'), later(p.group_id ? `reportPost('${id}')` : `reportContent('post', '${id}')`), true) : '',
-    p.group_id && !author && p.author_id ? it(t('{name}님 차단', { name: esc(p.author_name) }), `blockUser('${p.author_id}', '${name}')`, true) : '',
+    !author && p.author_id && p.author_id !== me.id ? it(t('{name}님 차단', { name: esc(p.author_name) }), `blockUser('${p.author_id}', '${name}')`, true) : '', // 그룹·친구 피드 모두: 보낸(올린) 사람 차단
     !p.group_id && owner && !p.author_id && p.author_name !== '탈퇴한 친구' ? it(t(isAnonName(p.author_name) ? '이 익명 친구 차단' : '보낸 사람 차단'), `blockAnon('${id}')`, true) : '',
     p.group_id ? (owner || author ? it(t('삭제'), `deleteGroupPost('${id}')`, true) : '')
       : owner ? (st === 'approved' ? it(t('피드에서 내리기'), `closeSheet();closeViewer();setTimeout(() => hidePost('${id}'), 250)`, true) : it(t(st === 'pending' ? '거절하기' : '완전히 삭제'), `removePost('${id}')`, true))
@@ -5091,6 +5194,7 @@ async function blockAnon(id) {
 // 업로드: 인스타·유튜브처럼 누르면 바로 사진첩이 열리고, 고르면 전체 화면 작성 화면
 // mi/asked: 공유 링크(&m=)로 부탁받은 내용(안내 문구용), mode: media | poll | question, pick: 열자마자 사진첩 열기
 async function openCompose(mi = 0, asked = false, mode = 'media', pick = false) {
+  if (!me) return loginSheet(t('로그인하면 사진을 보낼 수 있어요')); // 익명·비로그인 게시 없음(App Store 1.2)
   if (!S.group && S.prof && !(await canSendTo(S.prof))) return; // 받기 설정(누구나·로그인한 사람만·친구만)
   let media = null;
   let saved = ''; try { saved = localStorage.getItem('candid_author') || ''; } catch {}
@@ -5130,12 +5234,12 @@ async function openCompose(mi = 0, asked = false, mode = 'media', pick = false) 
       </section>
       <div class="cmp-who">
         <div class="cmp-whohead"><span>${t('보내는 사람')}</span>
-          <div class="cmp-seg" role="radiogroup"${S.prof?.allow_anon === false || GT ? ' hidden' : ''}><button data-who="name" role="radio">${t('이름')}</button><button data-who="anon" role="radio">${II.mask} ${t('익명')}</button></div></div>
+          </div>
         <div class="cmp-whoval" id="whoval"></div>
       </div>
     </div>
     <div class="cmp-foot"><button class="btn primary block cmp-go" id="send" disabled>${t(GT ? '올리기' : '보내기')}</button>
-      <p>${GT ? (GT.visibility === 'public' ? t('바로 그룹에 올라가요 · 공개 그룹은 하루 {n}개까지', { n: GT.daily_limit }) : t('바로 그룹에 올라가요 · 멤버만 볼 수 있어요')) : t('{name}님이 승인하면 피드에 올라가요', { name }) + (me ? '' : t(' · 로그인 없이 보낼 수 있어요'))}</p></div>`);
+      <p>${GT ? (GT.visibility === 'public' ? t('바로 그룹에 올라가요 · 공개 그룹은 하루 {n}개까지', { n: GT.daily_limit }) : t('바로 그룹에 올라가요 · 멤버만 볼 수 있어요')) : t('{name}님이 승인하면 피드에 올라가요', { name })}</p></div>`);
   const $ = s => el.querySelector(s);
   const $send = $('#send'), $file = $('#file');
   const dirty = () => media || [...el.querySelectorAll('#text, #pq, #qq, #opts input')].some(i => i.value.trim());
@@ -5340,11 +5444,7 @@ async function openCompose(mi = 0, asked = false, mode = 'media', pick = false) 
     const typedNow = $('#author')?.value;
     who = w;
     el.querySelectorAll('.cmp-seg button').forEach(b => { b.classList.toggle('on', b.dataset.who === w); b.setAttribute('aria-checked', b.dataset.who === w); });
-    $('#whoval').innerHTML = w === 'anon'
-      ? `<div class="who-card"><span class="who-ic anon">${ANON_AV}</span><span><b>${t('익명의 친구')}</b><small>${t('누가 보냈는지 {name}님도 알 수 없어요', { name })}</small></span></div>`
-      : me
-        ? `<div class="who-card">${avatar(myProf, 'xs')}<span><b>${esc(myProf?.name || '')}</b><small>${myProf?.handle ? '@' + esc(myProf.handle) + ' · ' : ''}${t('내 프로필 이름으로 보내요')}</small></span></div>`
-        : `<input class="field" id="author" maxlength="12" placeholder="${t('내 이름 (예: 지수)')}" value="${esc(typedNow ?? nick)}" autocomplete="off">`;
+    $('#whoval').innerHTML = `<div class="who-card">${avatar(myProf, 'xs')}<span><b>${esc(myProf?.name || '')}</b><small>${myProf?.handle ? '@' + esc(myProf.handle) + ' · ' : ''}${t('내 프로필 이름으로 보내요')}</small></span></div>`;
   };
   el.querySelectorAll('.cmp-seg button').forEach(b => b.onclick = () => setWho(b.dataset.who));
   setWho('name');
@@ -5354,9 +5454,9 @@ async function openCompose(mi = 0, asked = false, mode = 'media', pick = false) 
   $send.onclick = async () => {
     if (mode === 'media') unlockMedia(media); // iPhone: 누른 순간에 재생 권한 확보(소리 포함 압축용)
     // 보내는 사람: 이름(로그인=내 프로필 / 비로그인=입력한 이름) 또는 익명(로그인이어도 내 계정 정보를 남기지 않음)
-    const typed = $('#author')?.value.trim() || '';
-    const author = who === 'anon' ? '익명의 친구' : me ? (myProf?.name || '친구').slice(0, 12) : (typed || '익명의 친구');
-    const by = who === 'anon' ? { author_name: '익명의 친구', author_id: null } : { author_name: author };
+    const author = (myProf?.name || '친구').slice(0, 12);
+    const by = { author_name: author, author_id: me.id }; // 항상 로그인한 내 이름으로(익명 없음)
+    if (badText([$('#text')?.value, $('#pq')?.value, $('#qq')?.value, ...[...el.querySelectorAll('#opts input')].map(i => i.value)].join(' '))) return toast(t('부적절한 표현이 있어 올릴 수 없어요'));
     const ok = await ask(GT
       ? t("'{name}' 그룹에 이 피드를 올릴까요?", { name: GT.name })
       : t('이 피드를 올릴까요?'), { ok: t(GT ? '올리기' : '보내기') });
@@ -5420,7 +5520,7 @@ async function openCompose(mi = 0, asked = false, mode = 'media', pick = false) 
     pushLayer('compose', () => el.remove(), true); // 보낸 뒤 화면: 뒤로가기로 그냥 닫힘
     el.innerHTML = `<div class="cmp-done">
       ${DOT('happy', { size: 88, cls: 'pop hop', label: t('보냈어요') })}<h2>Sent<i class="pd">.</i></h2>
-      <p>${mode === 'question' ? t('{name}님이 답하면 질문과 함께 피드에 올라가요.', { name }) : t('{name}님이 승인하면 피드에 올라가요.', { name })}<br>${who === 'anon' ? II.mask + ' ' + t('익명으로 보냈어요') : t('‘{author}’ 이름으로 보냈어요', { author: esc(author) })}</p>
+      <p>${mode === 'question' ? t('{name}님이 답하면 질문과 함께 피드에 올라가요.', { name }) : t('{name}님이 승인하면 피드에 올라가요.', { name })}<br>${t('‘{author}’ 이름으로 보냈어요', { author: esc(author) })}</p>
       <button class="btn primary block" id="more">${t('{what} 하나 더 보내기', { what })}</button>
       ${me && !S.isOwner && !myFollows.has(S.uid) ? `<button class="btn add block" id="fol">${t('{name} 친구 추가 · 새 소식을 홈에서 보기', { name })}</button>` : ''}
       ${S.isOwner ? '' : me ? '' : `<button class="btn block" id="mine">${t('나도 받아볼래 — 내 피드 만들기')}</button>`}
@@ -6481,8 +6581,8 @@ async function removePost(id) {
 }
 function shareFeed() {
   const url = `${shareUrl(S.prof)}&m=0${ogTag('ask')}`;
-  msgShareSheet({ head: 'Ask friends', hint: t('받은 친구는 로그인 없이 바로 사진을 보낼 수 있어요. 내가 승인한 사진만 피드에 올라가요.'), url,
-    msg: t('내 피드 좀 채워 줘 📸\n네 폰에 있는 내 사진 한 장만 보내 줘! 로그인 없이 바로 보낼 수 있어.'),
+  msgShareSheet({ head: 'Ask friends', hint: t('받은 친구가 링크로 바로 사진을 보낼 수 있어요. 내가 승인한 사진만 피드에 올라가요.'), url,
+    msg: t('내 피드 좀 채워 줘 📸\n네 폰에 있는 내 사진 한 장만 보내 줘!'),
     extra: me ? `<button class="btn block" style="margin-top:8px;border:0;background:var(--soft)" onclick="closeSheet();setTimeout(openInvite,250)">${t('앱에 친구 초대하기')}</button>` : '' });
 }
 
@@ -7185,7 +7285,7 @@ const REPORT_REASONS = { post: ['부적절한 사진', '스팸·도배', '나를
   comment: ['욕설·괴롭힘', '스팸·도배', '혐오 표현', '기타'], user: ['사칭', '괴롭힘·혐오', '스팸·도배', '부적절한 프로필', '기타'] };
 function reportPost(id) { reportContent('post', id); }
 function reportContent(kind, id) {
-  const w = sheet(`<h3>Report<i class="pd">.</i></h3><p class="hint">${t('신고는 익명이에요. 운영팀이 확인하고, 3명 이상 신고한 게시물·댓글은 자동으로 가려져요.')}</p>
+  const w = sheet(`<h3>Report<i class="pd">.</i></h3><p class="hint">${t('신고하면 나에게서 바로 사라지고, 운영팀이 24시간 안에 확인해 조치해요. 신고한 사람은 알려지지 않아요.')}<br>${t('문의: {mail}', { mail: 'contact@candid-feed.com' })}</p>
     <div class="menu">${REPORT_REASONS[kind].map(r => `<button class="menu-item" data-r="${esc(r)}">${t(r)}</button>`).join('')}</div>
     <div class="menu"><button class="menu-item" onclick="closeSheet()">${t('취소')}</button></div>`);
   w.querySelectorAll('[data-r]').forEach(b => b.onclick = async () => {
@@ -7193,6 +7293,7 @@ function reportContent(kind, id) {
     let { data, error } = await sb.rpc('report_content', { p_kind: kind, p_target: id, p_reason: b.dataset.r });
     if (error && kind === 'post' && /report_content|does not exist|42883|PGRST20/.test(error.message)) ({ data, error } = await sb.rpc('report_post', { p_post: id, p_reason: b.dataset.r })); // 30 SQL 전(그룹만)
     if (error) return toast(/own_post|self/.test(error.message) ? t('내 게시물은 신고할 수 없어요') : /report_content|does not exist|42883|PGRST20/.test(error.message) ? t('신고 기능 준비 중이에요') : kerr(error));
+    if (kind === 'post') dropPostLocally(id); // 신고하면 나에게서 바로 사라짐(서버도 48 SQL 로 숨김)
     if (kind === 'post' && data >= 3) {
       const p = findAny(id); if (p) p.flagged = true;
       document.querySelector('.overlay')?.remove();
