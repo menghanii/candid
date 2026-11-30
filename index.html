@@ -3470,7 +3470,10 @@ function mountComments(w, id, ownerId, p) {
         ${me && c.user_id !== me.id ? `<button class="cdel" data-cmore="${c.id}" aria-label="${t('더보기')}">⋯</button>` : ''}</div>`).join('')
       : `<p class="hint" style="text-align:center;padding:24px 0">${t('첫 댓글을 남겨 보세요')}</p>`;
     w.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
+      if (!await ask(t('댓글을 삭제할까요?'), { ok: t('삭제'), danger: true })) return;
+      b.disabled = true;
       const { error } = await sb.from('comments').delete().eq('id', b.dataset.del);
+      if (error) b.disabled = false;
       error ? toast(kerr(error)) : paint();
     });
     w.querySelectorAll('[data-cmore]').forEach(b => b.onclick = () => {
