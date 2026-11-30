@@ -262,6 +262,7 @@
   .cmenu { position:absolute; right:0; top:calc(100% - 6px); z-index:6; min-width:140px; padding:4px; border-radius:12px; background:var(--card); border:1px solid var(--line); box-shadow:0 10px 26px rgba(0,0,0,.28); }
   .cmenu button { display:block; width:100%; padding:10px 12px; border:0; border-radius:8px; background:none; color:var(--fg); font:inherit; font-size:14px; font-weight:600; text-align:left; }
   .cmenu button.danger { color:#ff453a; } .cmenu button:active { background:var(--soft); }
+  .cmenu.up { top:auto; bottom:calc(100% - 6px); }
   /* 답글: 한 단계 들여쓰기(답글의 답글도 같은 칸), 기본은 접혀 있고 '답글 n개 보기'로 펼침 */
   .crow.sub { padding-left:42px; padding-top:6px; }
   .crow.sub .c-av .av { width:26px; height:26px; font-size:11px; }
@@ -272,7 +273,8 @@
   .creply { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:0 0 8px; padding:7px 12px; border-radius:10px; background:var(--soft); color:var(--sub); font-size:12px; }
   .creply button { background:none; border:0; color:var(--fg); font-size:12px; font-weight:700; padding:0; }
   /* @ 친구 고르기: 입력칸 바로 위 카드 */
-  .mpop { position:absolute; left:0; right:0; bottom:calc(100% + 8px); z-index:5; max-height:min(46vh, 330px); overflow-y:auto; background:var(--card); border:1px solid var(--line); border-radius:16px; box-shadow:0 10px 30px rgba(0,0,0,.28); padding:6px; }
+  .cbar:has(.mpop) { flex-wrap:wrap; }
+  .mpop { order:-1; flex:1 0 100%; max-height:min(220px, calc(var(--vvh, 100dvh) * .34)); overflow-y:auto; overscroll-behavior:contain; margin-bottom:6px; background:var(--card); border:1px solid var(--line); border-radius:16px; padding:6px; }
   .mpop h6 { margin:4px 10px 6px; font-size:11px; font-weight:700; color:var(--sub); }
   .mrow { display:flex; align-items:center; gap:10px; width:100%; padding:7px 10px; border:0; border-radius:11px; background:none; color:var(--fg); text-align:left; font:inherit; }
   .mrow.on { background:var(--soft); }
@@ -1249,9 +1251,13 @@
   .sheet-wrap { position:fixed; inset:0; z-index:30; background:rgba(10,10,10,.45); display:flex; align-items:flex-end; justify-content:center; animation:fade .2s; transition:background-color .22s, opacity .22s; }
   .sheet { width:100%; max-width:480px; overflow:auto; background:var(--bg); border-radius:24px 24px 0 0; padding:10px 20px calc(24px + env(safe-area-inset-bottom)); animation:up .34s cubic-bezier(.32,.72,0,1); will-change:transform; overscroll-behavior:contain; max-height:calc(100dvh - var(--st) - 24px); }
   /* 키보드가 올라오면(iPhone 은 화면이 위로 밀림) 창을 실제로 보이는 영역(키보드 위)에 딱 맞춤 → 아래로 뒤 화면이 드러나지 않게 */
+  .sheet-wrap.tall .sheet { height:min(66dvh, calc(100dvh - var(--st) - 24px)); display:flex; flex-direction:column; }
+  .sheet-wrap.tall .sheet .clist { flex:1 0 auto; }
+  .sheet-wrap.tall.full .sheet { height:calc(100dvh - var(--st) - 8px); max-height:calc(100dvh - var(--st) - 8px); border-radius:18px 18px 0 0; }
   .sheet-wrap.kb { inset:auto 0; top:var(--vvt, 0px); height:var(--vvh, 100%); }
   .sheet-wrap.kb .sheet { max-height:calc(var(--vvh, 100dvh) - 12px); padding-bottom:12px; }
   .sheet-wrap.kb .sheet-foot { bottom:-12px; margin-bottom:-12px; padding-bottom:10px; }
+  .sheet-wrap.kb.tall .sheet, .sheet-wrap.kb.tall.full .sheet { height:calc(var(--vvh, 100dvh) - 12px); max-height:calc(var(--vvh, 100dvh) - 12px); } /* 키보드가 떠 있으면 댓글 창은 키보드 위를 꽉 채움 */
   .sheet h3 { font-family:var(--display); font-weight:700; font-size:28px; letter-spacing:-.04em; margin:0 0 4px; line-height:1.1; }
   .sheet .hint { color:var(--sub); margin:0 0 20px; font-size:13px; }
   .menu-item { display:block; width:100%; text-align:center; padding:16px; border:0; border-top:1px solid var(--line); background:none; font-size:15px; }
@@ -3477,6 +3483,7 @@ const commentsHtml = (foot = '', placeholder = '') => `<div class="clist" data-c
 function openComments(id, ownerId) {
   const p = findAny(id), isQ = p?.media_type === 'question';
   const w = sheet(`<h3>${isQ ? t('답변') : 'Comments'}<i class="pd">.</i></h3>${commentsHtml('sheet-foot', isQ ? t('답변을 남겨 주세요') : '')}`);
+  w?.classList.add('tall'); // 화면 2/3 높이로 열고, 위쪽을 끌어올리면 전체 화면
   mountComments(w, id, ownerId, p);
 }
 // 게시물 상세의 💬: 아래 댓글로 스크롤 + 입력칸 포커스
@@ -3501,7 +3508,8 @@ function mountComments(w, id, ownerId, p) {
   let data = [], reply = null, ments = []; // reply = { root, uid, name } · ments = 이번에 고른 언급 [{ id, n }]
   let likes = new Map(); // 댓글 id → { n: 좋아요 수, me: 내가 눌렀는지 }
   const canReply = () => CMT_V2 && !!me && !isQ;
-  const paint = async () => {
+  // load = 서버에서 다시 받기(쓰기·지우기·고치기 뒤), paint = 받아 둔 것으로 바로 그리기(답글 펼치기·답글 달기 등)
+  const load = async () => {
     const q = cols => sb.from('comments').select(cols).eq('post_id', id).order('created_at', { ascending: true });
     let r = await q(CMT_V2 ? CMT_COLS : CMT_OLD);
     if (r.error && CMT_V2 && /parent_id|reply_to|mentions/.test(r.error.message)) { CMT_V2 = false; r = await q(CMT_OLD); }
@@ -3517,6 +3525,10 @@ function mountComments(w, id, ownerId, p) {
     }
     const s = SOC.get(id); if (s) { s.comments = data.length; paintSoc(id); }
     setPeek(id, data.filter(c => !c.parent_id)); // 말풍선에는 원래 댓글만(답글 제외)
+    paint();
+  };
+  const paint = () => {
+    if (!w.isConnected) return;
     const kids = new Map(), ids = new Set(data.map(c => c.id));
     data.forEach(c => { if (c.parent_id && ids.has(c.parent_id)) { if (!kids.has(c.parent_id)) kids.set(c.parent_id, []); kids.get(c.parent_id).push(c); } });
     const roots = data.filter(c => !c.parent_id || !ids.has(c.parent_id));
@@ -3536,21 +3548,23 @@ function mountComments(w, id, ownerId, p) {
       likes.set(cid, { n: Math.max(0, v.n + (on ? 1 : -1)), me: on }); // 먼저 바꿔 보여 주고
       b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.querySelector('b').textContent = likes.get(cid).n || '';
       const { error } = on ? await sb.from('comment_likes').insert({ comment_id: cid, user_id: me.id }) : await sb.from('comment_likes').delete().eq('comment_id', cid).eq('user_id', me.id);
-      if (error && !/duplicate|23505/.test(error.message)) { likes.set(cid, v); toast(kerr(error)); paint(); } // 실패하면 되돌림
+      if (error && !/duplicate|23505/.test(error.message)) { likes.set(cid, v); toast(kerr(error)); load(); } // 실패하면 되돌림
     });
     // ⋯: 댓글 창 안에 작은 메뉴(시트를 새로 열면 댓글 창이 닫혀서). 내 댓글 = 수정·삭제, 내 게시물의 남 댓글 = 삭제·신고·차단, 그 외 = 신고·차단
     w.querySelectorAll('[data-cmore]').forEach(b => b.onclick = e => {
       e.stopPropagation();
       const c = data.find(x => x.id === b.dataset.cmore); if (!c) return;
-      w.querySelector('.cmenu')?.remove();
+      const was = w.querySelector('.cmenu'); was?.remove();
+      if (was?.dataset.for === c.id) return; // 같은 ⋯ 를 다시 누르면 닫기만
       const mine = c.user_id === me.id, items = [];
       if (mine) items.push(['edit', t('수정')]);
       if (mine || ownerId === me.id) items.push(['del', t('삭제'), 1]);
       if (!mine) items.push(['report', t('댓글 신고'), 1], ['block', t('{name}님 차단', { name: c.profiles?.name || t('친구') }), 1]);
-      const m = document.createElement('div'); m.className = 'cmenu';
+      const m = document.createElement('div'); m.className = 'cmenu'; m.dataset.for = c.id;
       m.innerHTML = items.map(([k, l, d]) => `<button type="button" data-act="${k}"${d ? ' class="danger"' : ''}>${esc(l)}</button>`).join('');
       b.closest('.crow').appendChild(m);
-      const off = ev => { if (!m.contains(ev.target)) { m.remove(); document.removeEventListener('pointerdown', off, true); } };
+      const off = ev => { if (m.contains(ev.target) || ev.target.closest?.('[data-cmore]') === b) return; m.remove(); document.removeEventListener('pointerdown', off, true); }; // ⋯ 자체는 위 click 에서 닫음
+      const rr = b.getBoundingClientRect(); if (rr.bottom + 190 > (window.visualViewport?.height || innerHeight)) m.classList.add('up'); // 아래가 좁으면 위로 펼침
       setTimeout(() => document.addEventListener('pointerdown', off, true), 0);
       m.querySelectorAll('[data-act]').forEach(x => x.onclick = () => {
         m.remove(); document.removeEventListener('pointerdown', off, true);
@@ -3566,7 +3580,7 @@ function mountComments(w, id, ownerId, p) {
     const n = data.filter(x => x.parent_id === c.id).length;
     if (!await ask(n ? t('댓글을 삭제할까요?\n답글 {n}개도 함께 삭제돼요', { n }) : t('댓글을 삭제할까요?'), { ok: t('삭제'), danger: true })) return;
     const { error } = await sb.from('comments').delete().eq('id', c.id);
-    error ? toast(kerr(error)) : paint();
+    error ? toast(kerr(error)) : load();
   };
   // 내 댓글 수정: 그 자리에서 입력칸으로 바꿔 고치기(Enter 저장 · Esc 취소). 언급은 본문에 이름이 남아 있는 것만 서버가 유지
   const editC = (c, row) => {
@@ -3581,15 +3595,14 @@ function mountComments(w, id, ownerId, p) {
       ok.disabled = true;
       const { error } = await sb.from('comments').update({ body: v, edited_at: new Date().toISOString() }).eq('id', c.id);
       if (error) { ok.disabled = false; return toast(/edited_at|permission|42501/.test(error.message) ? t('수정 기능 준비 중이에요') : kerr(error)); }
-      paint();
+      load();
     };
     ok.onclick = save; inp2.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) save(); if (e.key === 'Escape') { e.stopPropagation(); paint(); } };
   };
-  paint();
+  load();
   if (isQ && me && !canAnswerQuestion(p)) w.querySelector('.cbar')?.remove(); // 답변은 주인/그룹 멤버만
   const go = w.querySelector('[data-cgo]'), inp = w.querySelector('[data-cin]'), bar = w.querySelector('.cbar');
   if (!go || !inp) return;
-  if (getComputedStyle(bar).position === 'static') bar.style.position = 'relative'; // @ 친구 카드 기준점(아래에 붙어 있는 입력줄(sticky)은 그대로 둠)
   const ph0 = inp.placeholder;
   // 답글 달기: 입력칸 위에 'OO님에게 답글 남기는 중 · 취소', 답글에 다는 답글이면 앞에 @이름
   const startReply = c => {
@@ -3617,7 +3630,7 @@ function mountComments(w, id, ownerId, p) {
     hits = (cands || []).map(x => [sc(x), x]).filter(([k]) => k < 9).sort((a, b) => a[0] - b[0]).map(([, x]) => x).slice(0, 8);
     if (!hits.length) return hidePop();
     act = Math.min(act, hits.length - 1);
-    if (!pop) { pop = document.createElement('div'); pop.className = 'mpop'; pop.addEventListener('pointerdown', e => e.preventDefault()); bar.appendChild(pop); } // 누르는 동안 입력칸 포커스 유지
+    if (!pop) { pop = document.createElement('div'); pop.className = 'mpop'; pop.addEventListener('mousedown', e => e.preventDefault()); bar.prepend(pop); } // 입력줄 맨 위 줄로(창 안쪽이라 잘리지 않음). 마우스로 눌러도 입력칸 포커스 유지
     pop.innerHTML = `<h6>${t('이 게시물을 볼 수 있는 친구')}</h6>` + hits.map((x, i) => `<button type="button" class="mrow${i === act ? ' on' : ''}" data-mi="${i}">${avatar(x, 'xs')}<span><b>${hl(x.name || '', q)}</b><small>@${hl(x.handle || '', q)}</small></span></button>`).join('');
     pop.querySelectorAll('[data-mi]').forEach(b => b.onclick = () => pick(hits[+b.dataset.mi]));
   };
@@ -3640,7 +3653,7 @@ function mountComments(w, id, ownerId, p) {
     go.disabled = false;
     if (error) return toast(kerr(error));
     if (reply) open.add(reply.root);
-    inp.value = ''; ments = []; endReply(); hidePop(); paint();
+    inp.value = ''; ments = []; endReply(); hidePop(); load();
   };
   go.onclick = send;
   inp.onkeydown = e => {
@@ -4601,11 +4614,13 @@ function dragToClose(w) {
   const edgeOf = el => dir === 1 ? el.scrollTop <= 0 : el.scrollTop + el.clientHeight >= el.scrollHeight - 1;
   let tgt = null;
   const atEdge = () => { for (let el = tgt; el && el !== sh; el = el.parentElement) if (el.scrollHeight > el.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(el).overflowY) && !edgeOf(el)) return false; return edgeOf(sh); };
-  let y0 = null, x0 = 0, t0 = 0, dy = 0, dragging = false;
+  let y0 = null, x0 = 0, t0 = 0, dy = 0, dragging = false, up = false, rising = false;
   sh.addEventListener('touchstart', e => {
     tgt = e.target;
     const fromGrab = e.target.closest('.grab');
-    if (!fromGrab && (!atEdge() || e.target.closest('textarea, .chips, .epm, .ogrid, .mstrip'))) return y0 = null; // 끌어서 순서 바꾸는 곳은 시트를 끌지 않음
+    if (e.target.closest('.mpop, .cmenu, .cbar, input')) return y0 = null; // @ 친구 목록·⋯ 메뉴·입력줄에서는 창을 끌지 않음(목록 스크롤하다 닫히지 않게)
+    up = w.classList.contains('tall') && (fromGrab || e.target.closest('h3') || sh.scrollTop <= 0); // 위로 끌어 전체 화면이 될 수 있는 시작점
+    if (!fromGrab && (!atEdge() || e.target.closest('textarea, .chips, .epm, .ogrid, .mstrip'))) { if (!up) return y0 = null; } // 끌어서 순서 바꾸는 곳은 시트를 끌지 않음
     y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; t0 = Date.now(); dy = 0; dragging = false;
   }, { passive: true });
   sh.addEventListener('touchmove', e => {
@@ -4613,17 +4628,21 @@ function dragToClose(w) {
     const ny = (e.touches[0].clientY - y0) * dir, nx = e.touches[0].clientX - x0;
     if (!dragging) {
       if (Math.abs(nx) > 10 && Math.abs(nx) > Math.abs(ny)) return y0 = null; // 가로 스와이프(칩 등)는 양보
-      if (ny > 6 && atEdge()) { dragging = true; sh.style.transition = 'none'; document.activeElement?.blur?.(); } else return;
+      if (up && !w.classList.contains('full') && ny < -8) { rising = true; dragging = true; sh.style.transition = 'none'; } // 위로 끌기 → 전체 화면
+      else if (ny > 6 && atEdge()) { rising = false; dragging = true; sh.style.transition = 'none'; document.activeElement?.blur?.(); } else return;
     }
     e.preventDefault();
+    if (rising) { dy = Math.min(0, ny); sh.style.transform = `translateY(${dy * 0.35}px)`; return; }
     dy = Math.max(0, ny);
     sh.style.transform = `translateY(${dy * dir}px)`;
     w.style.backgroundColor = `rgba(10,10,10,${0.45 * (1 - Math.min(1, dy / 400))})`;
   }, { passive: false });
   sh.addEventListener('touchend', () => {
     if (!dragging) return y0 = null;
-    const fast = dy / Math.max(1, Date.now() - t0) > 0.5;
+    const fast = Math.abs(dy) / Math.max(1, Date.now() - t0) > 0.5;
     y0 = null; dragging = false;
+    if (rising) { rising = false; if (dy < -50 || (fast && dy < -20)) w.classList.add('full'); sh.style.transition = 'transform .25s cubic-bezier(.32,.72,0,1), height .28s cubic-bezier(.32,.72,0,1)'; sh.style.transform = ''; return; }
+    if (w.classList.contains('full') && dy > 60 && dy < 260) { w.classList.remove('full'); sh.style.transition = 'transform .25s cubic-bezier(.32,.72,0,1), height .28s cubic-bezier(.32,.72,0,1)'; sh.style.transform = ''; w.style.backgroundColor = ''; return; } // 전체 화면에서 조금 내리면 원래 높이로
     if ((dy > 110 || (fast && dy > 30)) && w._guard()) return closeSheet();
     sh.style.transition = 'transform .25s cubic-bezier(.32,.72,0,1)'; sh.style.transform = ''; w.style.backgroundColor = '';
   });

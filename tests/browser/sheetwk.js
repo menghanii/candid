@@ -1,0 +1,22 @@
+// 댓글 창 모양을 Safari(WebKit) 엔진에서: 2/3 높이, @ 목록이 창 안·입력칸 위, ⋯ 다시 누르면 닫힘, 답글 펼치기 (데모)
+const { webkit, devices } = require('playwright');const W=ms=>new Promise(r=>setTimeout(r,ms));
+let fails=0;const ok=(c,m)=>{console.log((c?'✅':'❌')+' '+m);if(!c)fails++;};
+(async()=>{const b=await webkit.launch();const c=await b.newContext({...devices['iPhone 14 Pro Max']});const p=await c.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));
+await p.goto('http://localhost:3917/');await p.evaluate(()=>{sessionStorage.clear();localStorage.clear();sessionStorage.setItem('demo_login','1')});
+await p.goto('http://localhost:3917/?home=1');await W(2800);
+await p.evaluate(async()=>{const id='f0';const root=(await sb.from('comments').select('id').eq('post_id',id)).data[0];for(let i=0;i<3;i++)await sb.from('comments').insert({post_id:id,user_id:'f1',body:'답글 '+i,parent_id:root.id});for(let i=0;i<10;i++)await sb.from('comments').insert({post_id:id,user_id:'f2',body:'댓글 '+i});openComments(id,findAny(id)?.owner_id);});await W(1500);
+const vh=await p.evaluate(()=>innerHeight);
+const s=await p.evaluate(()=>{const sh=document.querySelector('.sheet-wrap:not(.closing) .sheet').getBoundingClientRect(),bar=document.querySelector('.sheet-wrap .cbar').getBoundingClientRect();return {h:Math.round(sh.height),barB:Math.round(bar.bottom),shB:Math.round(sh.bottom)}});
+ok(Math.abs(s.h/vh-0.66)<0.05&&s.barB<=s.shB+1&&s.barB<=vh,'2/3 높이, 입력줄이 화면 안 '+JSON.stringify({...s,vh}));
+const m=await p.evaluate(()=>{const b=document.querySelector('[data-cl] .crow [data-cmore]').getBoundingClientRect();return {x:b.left+b.width/2,y:b.top+b.height/2}});
+await p.touchscreen.tap(m.x,m.y);await W(250);const o1=await p.evaluate(()=>!!document.querySelector('.cmenu'));
+await p.touchscreen.tap(m.x,m.y);await W(250);const o2=await p.evaluate(()=>!!document.querySelector('.cmenu'));
+ok(o1&&!o2,'⋯ 누르면 열리고 다시 누르면 닫힘 ('+o1+'→'+o2+')');
+await p.evaluate(()=>document.querySelector('[data-tog]').click());await W(150);
+ok(await p.evaluate(()=>document.querySelectorAll('[data-cl] .crow.sub').length===3),'답글 바로 펼침');
+await p.evaluate(()=>{const i=document.querySelector('[data-cin]');i.focus();i.value='@';i.setSelectionRange(1,1);i.dispatchEvent(new Event('input',{bubbles:true}));});await W(800);
+const pg=await p.evaluate(()=>{const pop=document.querySelector('.mpop'),sh=document.querySelector('.sheet-wrap:not(.closing) .sheet').getBoundingClientRect();if(!pop)return null;const a=pop.getBoundingClientRect(),i=document.querySelector('[data-cin]').getBoundingClientRect();return {n:pop.querySelectorAll('.mrow').length,top:Math.round(a.top),bottom:Math.round(a.bottom),shT:Math.round(sh.top),inT:Math.round(i.top),wrap:getComputedStyle(document.querySelector('.cbar')).flexWrap}});
+ok(pg&&pg.n>=3&&pg.top>=pg.shT&&pg.bottom<=pg.inT&&pg.wrap==='wrap','@ 목록이 창 안, 입력칸 위 '+JSON.stringify(pg));
+await p.screenshot({path:'/private/tmp/claude-501/-Users-maeng/c8f10556-68cf-4c25-93c9-06f3773f49a9/scratchpad/sheet-wk.png'});
+ok(errs.length===0,'자바스크립트 오류 없음'+(errs.length?': '+errs.join(' | '):''));
+await b.close();console.log(fails?'\n[webkit] 실패 '+fails+'개':'\n[webkit] 모두 통과');})();
