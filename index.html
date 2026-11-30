@@ -3447,6 +3447,7 @@ function mountComments(w, id, ownerId, p) {
     if (!w.isConnected) return;
     if (error) return w.querySelector('[data-cl]').innerHTML = `<p class="hint">${esc(kerr(error))}</p>`;
     const s = SOC.get(id); if (s) { s.comments = data.length; paintSoc(id); }
+    setPeek(id, data); // 쓰고·고치고·지운 댓글을 Candids 말풍선에도 바로
     w.querySelector('[data-cl]').innerHTML = data.length ? data.map(c => `
       <div class="crow" data-cid="${c.id}"><a href="${feedUrl(c.user_id)}" class="c-av" aria-label="${t('{name} 피드로 가기', { name: esc(c.profiles?.name || t('친구')) })}">${avatar(c.profiles, 'xs')}</a><div style="flex:1;min-width:0"><a href="${feedUrl(c.user_id)}" class="c-name"><b>${esc(c.profiles?.name || t('친구'))}</b></a> <small>${ago(c.created_at)}${c.edited_at ? ` · <span class="edited">${t('수정됨')}</span>` : ''}</small><div class="cbody">${esc(c.body)}</div></div>
         ${me && c.user_id === me.id ? `<button class="cdel" data-edit="${c.id}" aria-label="${t('댓글 수정')}">${t('수정')}</button>` : ''}
@@ -3930,6 +3931,17 @@ async function loadCommentPeek(posts) {
   let { data, error } = await q('id, post_id, body, created_at, user_id, profiles(name, avatar_url)');
   if (error && /profiles/.test(error.message)) ({ data } = await q('id, post_id, body, created_at, user_id'));
   ids.forEach(id => CPEEK.set(id, (data || []).filter(c => c.post_id === id && c.body).slice(0, 5).reverse()));
+}
+// 댓글 창에서 받은 그 게시물의 전체 댓글(오래된 것부터)로 말풍선 목록을 바꾸고, 열린 Candids 에서 지금 보는 칸이면 다시 띄움
+function setPeek(id, all) {
+  if (findAny(id)?.media_type === 'question') return;
+  const list = (all || []).filter(c => c.body).slice(-5), key = l => (l || []).map(c => c.id + ':' + c.body).join('|');
+  if (CPEEK.has(id) && key(CPEEK.get(id)) === key(list)) return;
+  CPEEK.set(id, list);
+  document.querySelectorAll(`.reel[data-id="${id}"] .rcpeek`).forEach(slot => {
+    slot.hidden = !list.length; slot.textContent = '';
+    const R = slot.closest('.reels'); if (R && curReel(R) === slot.closest('.reel')) { R._cpId = undefined; startPeek(R); }
+  });
 }
 function peekBubble(c) {
   const pr = c.profiles || {}, av = pr.avatar_url ? `<img src="${esc(avSrc(pr.avatar_url))}" alt="" referrerpolicy="no-referrer">` : DEFAULT_AV;
