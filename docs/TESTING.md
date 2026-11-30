@@ -10,6 +10,16 @@ cd ios-app && npm test    # 동일
 성공: `ALL TESTS PASSED`, 종료 코드 0. 실패: `FAILED: n check(s)`, 종료 코드 1.
 `ios-app/build-www.js`는 복사 전에 이 테스트를 `require`하므로, 실패하면 `ios-app/www`가 만들어지지 않는다.
 
+## 화면 시험 (빌드 전 전체)
+```bash
+tests/browser/run.sh             # 전체 (Chrome·Safari(WebKit) 엔진, 데모 모드라 실제 서버에 안 씀)
+tests/browser/run.sh vidtest     # 하나만 (seventest:webkit 처럼 엔진 지정)
+node tests/worker-r2.test.mjs    # 워커 R2 (가짜 저장소)
+```
+- 필요: Google Chrome, ffmpeg, python3(PIL). 처음 실행 때 `npm install` 과 WebKit 설치를 알아서 함.
+- `r2avatar`·`r2client` 는 로컬 워커(8788)와 실제 Supabase 읽기가 필요해 기본 목록에서 뺐다.
+- 시험 스크립트는 여기(저장소)에만 둔다. 임시 폴더는 맥이 며칠 뒤 지운다.
+
 ## 자동 테스트 범위 (외부 의존성 없음)
 `tests/run-tests.js`가 `index.html`을 읽어 다음을 검증한다.
 

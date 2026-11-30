@@ -9,3 +9,14 @@ secrets.local.env
 tools
 supabase
 appstore
+# 내부 파일(사이트에 공개하지 않음): DB 설정·시험·iOS 앱·문서
+sql
+tests
+ios-app
+docs
+secrets
+README.md
+AGENTS.md
+ROADMAP.md
+.gitignore
+.DS_Store

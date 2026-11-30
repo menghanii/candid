@@ -5,3 +5,6 @@ tools/decor-preview.png
 node_modules/
 secrets/
 *.p8
+tests/browser/node_modules/
+tests/browser/.site/
+tests/browser/.fixtures/

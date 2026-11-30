@@ -1,0 +1,9 @@
+{
+  "name": "candid-browser-tests",
+  "private": true,
+  "description": "candid. 화면 시험(데모 모드, 실제 서버에 안 씀). 실행: tests/browser/run.sh",
+  "devDependencies": {
+    "playwright": "1.49.1",
+    "puppeteer-core": "22.15.0"
+  }
+}

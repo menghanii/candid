@@ -1,0 +1,23 @@
+// 데모: 프로필 편집 → 앨범에서 사진 선택 → 저장 → 내 프로필 사진이 바뀌고 화면에 뜸
+const pp=require('puppeteer-core');const W=ms=>new Promise(r=>setTimeout(r,ms));
+let fails=0;const ok=(c,m)=>{console.log((c?'✅':'❌')+' '+m);if(!c)fails++;};
+(async()=>{const b=await pp.launch({executablePath:'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:'new'});
+const p=await b.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));
+await p.setViewport({width:440,height:956,isMobile:true,hasTouch:true});
+await p.goto('http://localhost:3917/');await p.evaluate(()=>{sessionStorage.clear();localStorage.clear();sessionStorage.setItem('demo_login','1')});
+await p.goto('http://localhost:3917/?home=1');await W(2500);
+const before=await p.evaluate(()=>myProf.avatar_url);
+await p.evaluate(()=>renderSetup(false));await W(800);
+ok(await p.evaluate(()=>!!document.querySelector('#avfile')&&!!document.querySelector('#done')),'프로필 편집 화면 열림');
+await p.evaluate(async()=>{const c=document.createElement('canvas');c.width=600;c.height=500;const x=c.getContext('2d');x.fillStyle='#e11';x.fillRect(0,0,600,500);
+  const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',0.9));const f=new File([blob],'me.jpg',{type:'image/jpeg'});const dt=new DataTransfer();dt.items.add(f);
+  const inp=document.querySelector('#avfile');inp.files=dt.files;inp.dispatchEvent(new Event('change',{bubbles:true}));});
+await W(1200);
+ok(await p.evaluate(()=>!!document.querySelector('#customThumb img')),'고른 사진이 미리보기에 뜸');
+await p.evaluate(()=>document.querySelector('#done').click());await W(1500);
+const after=await p.evaluate(()=>myProf.avatar_url);
+ok(after&&after!==before,'저장하면 프로필 사진 주소가 바뀜');
+const w=await p.evaluate(async u=>{const i=new Image();i.src=avSrc(u);await new Promise(r=>{i.onload=i.onerror=r});return i.naturalWidth},after);
+ok(w===400,'새 프로필 사진이 400px 로 뜸 ('+w+')');
+ok(errs.length===0,'자바스크립트 오류 없음'+(errs.length?': '+errs.join(' | '):''));
+await b.close();console.log(fails?'\n실패 '+fails+'개':'\n모두 통과');})();
