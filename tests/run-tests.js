@@ -127,6 +127,13 @@ console.log('\n[4] galaxy names');
 ok(/name: 'Blue Orbit'/.test(html) && /name: 'Pink Orbit'/.test(html) && /name: 'Purple Orbit'/.test(html), 'Blue/Pink/Purple Orbit names');
 ok(!/name: '[^']*은하'/.test(html), 'no Korean galaxy display names remain');
 
+// 아이콘 이름 확인: I.xxx / II.xxx 가 실제로 있는지(없으면 화면에 'undefined' 가 찍힘)
+{
+  const keys = name => { const i = html.indexOf(`const ${name} = {`), j = html.indexOf('\n};', i); return new Set([...html.slice(i, j).matchAll(/^\s+([A-Za-z0-9_]+):/gm)].map(m => m[1])); };
+  const I = keys('I'), II = keys('II');
+  const bad = [...new Set([...html.matchAll(/(?<![\w.])(I|II)\.([A-Za-z0-9_]+)/g)].map(m => m[0]))].filter(k => { const [a, b] = k.split('.'); return !(a === 'I' ? I : II).has(b); });
+  ok(bad.length === 0, 'every icon used exists' + (bad.length ? ': ' + bad.join(', ') : ''));
+}
 // 5) i18n 누락 0
 console.log('\n[5] i18n');
 {

@@ -4837,7 +4837,7 @@ function openMenu() {
       ${DEMO ? '' : row(I.link, t('로그인 방법 연결'), 'openLinks()')}
       ${!installed() && !DEMO ? row(I.phone, t('앱으로 설치 (홈 화면에 추가)'), 'closeSheet();setTimeout(startInstall,250)') : ''}
       ${row(I.send, t('문의·신고하기'), 'closeSheet();setTimeout(openContact,250)')}
-      ${IS_ADMIN ? row(I.alert, t('관리자 · 신고 처리'), 'closeSheet();setTimeout(openAdminReports,250)') : ''}
+      ${IS_ADMIN ? row(II.alert, t('관리자 · 신고 처리'), 'closeSheet();setTimeout(openAdminReports,250)') : ''}
       ${IS_ADMIN ? row(I.users || I.user, t('관리자 · 전체 사용자'), 'closeSheet();setTimeout(openAdminUsers,250)') : ''}
     </div>
     <div class="clist2" style="margin-top:12px">${row(I.logout, t('로그아웃'), 'logout()', 'danger')}${DEMO ? '' : row(I.trash, t('계정 삭제'), 'closeSheet();setTimeout(openDeleteAccount,250)', 'danger')}</div>
