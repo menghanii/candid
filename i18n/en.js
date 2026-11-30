@@ -963,4 +963,6 @@
  "이 친구는 익명으로 받지 않아요. 로그인하면 보낼 수 있어요": "This friend doesn't accept anonymous photos. Sign in to send one.",
  "사진만 고를 수 있어요": "You can only pick photos",
  "iCloud에서 받는 중 {p}%": "Downloading from iCloud {p}%",
+ "사진을 올릴 화면을 먼저 열어 주세요": "Open a screen where you can add photos first",
+ "사진이나 영상만 올릴 수 있어요": "Only photos or videos can be added",
 };
