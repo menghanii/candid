@@ -319,7 +319,9 @@
   .arow-h { font-size:13px; color:var(--sub); } .arow-h b { color:var(--fg); }
   .arow-b { display:flex; gap:10px; margin:8px 0; font-size:14px; line-height:1.4; } .arow-b img { width:56px; height:56px; object-fit:cover; border-radius:10px; flex:none; }
   .arow-b small { color:var(--sub); } .arow-b em.ban { font-style:normal; color:#ff453a; font-size:12px; font-weight:700; }
-  .arow-a { display:flex; gap:8px; } .arow-a .btn { flex:1; padding:9px 0; font-size:13px; }
+  .arow-a { display:flex; gap:8px; } .arow-a + .arow-a { margin-top:8px; }
+  .arow-h em { font-style:normal; font-weight:700; font-size:12px; } .arow-h .ahid { color:#ff9f0a; } .arow-h .avis { color:var(--sub); } .arow-a .btn { flex:1; padding:9px 0; font-size:13px; }
+  .rdone { text-align:center; padding:6px 4px 2px; } .rdone h3 { margin:10px 0 8px; } .rdone p { color:var(--sub); font-size:14px; line-height:1.55; margin:0 0 18px; } .rdone .btn + .btn { margin-top:8px; }
   .rempty { display:flex; align-items:center; justify-content:center; padding:0 32px; text-align:center; }
   /* Candids 끝 카드: 최근 게시물을 다 보면 · 가운데 프로필 + 색색 블루닷이 우주를 떠다님 */
   .reel.rend { display:flex; align-items:center; justify-content:center; text-align:center; overflow:hidden; background:radial-gradient(120% 80% at 50% 45%, #10142a 0%, #05060c 60%, #000 100%); }
@@ -1093,7 +1095,7 @@
   /* 숫자 칸: 좌우 폭을 똑같이 나눠 꽉 채우고, 숫자는 크게 위·이름은 아래 */
   .fcount { flex:none; color:var(--accent); font-weight:700; font-size:13px; }
   .anonav { display:block; }
-  .who-ic.anon, .gfrom.anon, .av:has(> .anonav) { overflow:hidden; border-radius:50%; background:#26262b !important; padding:0 !important; } /* 익명 닷 칸은 배경까지 같은 색 동그라미 */
+  .gfrom.anon, .av:has(> .anonav) { overflow:hidden; border-radius:50%; background:#26262b !important; padding:0 !important; } /* 익명 닷 칸은 배경까지 같은 색 동그라미 */
   .who-ic.anon .anonav, .av:has(> .anonav) .anonav { width:100%; height:100%; }
   /* Candids 보기 다듬기: 빈 검은 띠 대신 그 사진을 흐리게 깐 배경, 한마디 크게·from·시간 한 줄 */
  /* 투표·질문 카드가 오른쪽 버튼에 가리지 않게 */
@@ -1570,7 +1572,7 @@ async function setLang(k) {
   location.reload();
 }
 const LOGO = 'candid<i>.</i>';
-const aname = n => esc(n === '익명의 친구' || n === '탈퇴한 친구' ? t(n) : n); // 보낸 사람 이름(익명·탈퇴만 번역)
+const aname = n => esc(n === '익명의 친구' ? t('이전에 보낸 친구') : n === '탈퇴한 친구' ? t(n) : n); // 보낸 사람 이름: 예전 익명은 '이전에 보낸 친구'(익명 기능 없음), 탈퇴만 번역
 function dotIcon(on) {
   const body = (() => { let d = 'M12 50 A38 38 0 0 1 88 50 L88 80'; const n = 5, w = 76 / n; for (let i = 0; i < n; i++) { const x = 88 - w * i; d += ` Q${x - w / 2} 87 ${x - w} 80`; } return d + ' Z'; })();
   return `<svg width="31" height="28" viewBox="0 -4 118 104" aria-hidden="true"><path d="${body}" fill="none" stroke="currentColor" stroke-width="${on ? 9.5 : 8}" stroke-linejoin="round"/>`
@@ -1679,7 +1681,6 @@ function kerr(e) {
   if (/does not exist|not find|42P01|42883|PGRST20[0-9]/i.test(m)) return t('이 기능은 준비 중이에요. 잠시 후 다시 시도해 주세요');
   if (/send_login_required/.test(m)) return t('이 친구는 로그인한 사람에게만 사진을 받아요');
   if (/send_friends_only/.test(m)) return t('이 친구는 친구로 추가한 사람에게만 사진을 받아요');
-  if (/send_no_anon/.test(m)) return t(me ? '이 친구는 익명으로 받지 않아요. 이름으로 보내 주세요' : '이 친구는 익명으로 받지 않아요. 로그인하면 보낼 수 있어요');
   if (/send_blocked/.test(m)) return t('이 피드에는 보낼 수 없어요');
   if (/group_limit/.test(m)) return t('그룹은 1인당 {n}개까지 만들 수 있어요', { n: GROUP_OWN_MAX });
   if (/daily_limit/.test(m)) return t('오늘은 더 올릴 수 없어요 · 이 그룹은 하루 {n}개까지예요', { n: e?.hint || G.g?.daily_limit || 10 });
@@ -1777,9 +1778,6 @@ function DOT(mood = 'base', { size = 72, tail = true, cls = '', label = '' } = {
   return `<svg class="dotc ${cls}" viewBox="${vb}" width="${w}" height="${size}" ${label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"'}><g class="dotc-b"><path d="${DOT_BODY}" fill="var(--accent)"/><g class="dotc-e">${eyes}</g></g>${tail ? '<circle class="dotc-t" cx="101" cy="82" r="7" fill="var(--accent)"/>' : ''}</svg>`;
 }
 // 로고: 'candid' + 마침표 자리에 닷(통통 튐). 시작 화면·로그인 중 화면에서 같은 자리에
-// 익명: 블루닷 변형 — 그림자 같은 회색 닷이 검은 눈가리개를 쓴 모습(동그란 칸 안에)
-const ANON_AV = `<svg class="anonav" viewBox="0 0 100 100" width="100%" height="100%" aria-hidden="true"><circle cx="50" cy="50" r="50" fill="#26262b"/>
-  <g transform="translate(15 15.4) scale(.7)"><path d="${DOT_BODY}" fill="#9a9cab"/><rect x="18" y="36" width="64" height="22" rx="11" fill="#141417"/><circle cx="38" cy="47" r="4.2" fill="#fff"/><circle cx="62" cy="47" r="4.2" fill="#fff"/></g></svg>`;
 const isAnonName = n => !n || n === '익명의 친구' || n === t('익명의 친구');
 const LOGO_DOT = `candid<span class="wm-dot">${DOT('base', { size: 22, tail: false, cls: 'hop' })}</span>`;
 // 시작 화면: 닷이 두 번 통통 튀다가 눈을 감고 작아지며 파란 마침표로 변신 → 앱 화면으로
@@ -3219,7 +3217,7 @@ function renderBody() {
             <button class="thumb" onclick="openPost('${p.id}')" aria-label="${t('크게 보기')}">${isText(p) ? textTile(p) : `<img src="${thumbUrl(p)}" alt="${t('{name}가 보낸 사진', { name: aname(p.author_name) })}">`}</button>
             <div class="meta">
               <div class="t">${esc(p.text) || '<span style="color:var(--sub)">코멘트 없음</span>'}</div>
-              <small>${aname(p.author_name)}${!p.author_id && !isAnonName(p.author_name) ? ` · <span class="unv">${t('로그인 없이 보냄')}</span>` : ''} · ${ago(p.created_at)}</small>
+              <small>${aname(p.author_name)} · ${ago(p.created_at)}</small>
             </div>
             <div class="ab">
               <button class="btn" onclick="removePost('${p.id}')">${t('거절')}</button>
@@ -3354,8 +3352,8 @@ async function renderFillers(uid) {
   const head = `<p class="hint" style="padding:4px 20px 10px">${own ? t('내 피드를 채워준 친구 {n}명', { n: total }) : t('{name}님 피드를 채워준 친구 {n}명', { name: esc(pr?.name || ''), n: total })}</p>`;
   const row = x => { const p = x.id && P.get(x.id), cnt = `<span class="fcount">${t('{n}장', { n: x.n })}</span>`;
     return x.id ? listRow({ href: feedUrl(x.id), face: avatar(p || { name: x.name }, 'xs'), title: esc(p?.name || x.name), sub: p?.handle ? '@' + esc(p.handle) : '', right: cnt })
-      : listRow({ face: `<span class="av xs av-def">${DEFAULT_AV}</span>`, title: esc(x.name), sub: t('로그인 없이 보냄'), right: cnt }); };
-  $b.innerHTML = total ? head + `<div class="flist">${list.map(row).join('')}${anon ? `<div class="frow"><span class="av xs av-def">${ANON_AV}</span><span style="flex:1"><b>${t('익명의 친구')}</b><small>${t('누가 보냈는지는 비밀이에요')}</small></span><span class="fcount">${t('{n}장', { n: anon })}</span></div>` : ''}</div>`
+      : listRow({ face: `<span class="av xs av-def">${DEFAULT_AV}</span>`, title: esc(x.name), sub: t('이전에 보낸 친구'), right: cnt }); };
+  $b.innerHTML = total ? head + `<div class="flist">${list.map(row).join('')}${anon ? `<div class="frow"><span class="av xs av-def">${DEFAULT_AV}</span><span style="flex:1"><b>${t('이전에 보낸 친구')}</b><small>${t('예전 방식으로 보낸 사진이에요')}</small></span><span class="fcount">${t('{n}장', { n: anon })}</span></div>` : ''}</div>`
     : `<div class="empty"><div class="empty-dot">${DOT('look', { cls: 'blink' })}</div><p>${t('아직 채워준 친구가 없어요.')}</p></div>`;
 }
 function renderTabPage(active, title, fill, backTitle) {
@@ -4364,7 +4362,7 @@ function reelSection(p, owners, fb = {}) {
     // 메시지 왼쪽: 보낸 친구 프로필(누르면 그 친구 피드). 익명·로그인 안 한 친구는 누를 수 없음
     const au = p.author_id && owners.get(p.author_id), anon = !p.author_id && isAnonName(p.author_name);
     const afc = p.author_id ? (au ? `<span class="gfrom" data-au="${p.author_id}" data-done="1">${au.avatar_url ? `<img src="${esc(avSrc(au.avatar_url))}" alt="" referrerpolicy="no-referrer">` : DEFAULT_AV}</span>` : `<span class="gfrom" data-au="${p.author_id}">${DEFAULT_AV}</span>`)
-      : `<span class="gfrom${anon ? ' anon' : ''}">${anon ? ANON_AV : DEFAULT_AV}</span>`;
+      : `<span class="gfrom">${DEFAULT_AV}</span>`;
     const aface = p.author_id ? `<a class="rav" href="${feedUrl(p.author_id)}" aria-label="${t('{name} 피드로 가기', { name: esc(p.author_name) })}">${afc}</a>` : `<span class="rav">${afc}</span>`;
     return `<section class="reel${!isText(p) && mediaOf(p)[0]?.k !== 'video' ? ' rph' : ''}" data-id="${p.id}">
       ${isText(p) ? `<div class="rbg" style="background:${textTheme(p).bg};filter:none"></div><div class="rmedia rtc">${textStage(p)}</div>` : ''}
@@ -4647,7 +4645,7 @@ function openAnswer(id) {
 const HOME = { posts: [], groups: new Map() }; // groups: 홈을 아직 안 그렸어도(그룹 화면에서 바로 열기 등) 쓸 수 있게
 // 격자 칸: 글자 대신 보낸 친구의 작은 프로필 사진(왼쪽 아래) + 아직 안 본 사진은 블루닷(오른쪽 아래)
 function tileFrom(p, dotNew) {
-  const face = p.author_id ? `<span class="gfrom" data-au="${p.author_id}">${DEFAULT_AV}</span>` : (isAnonName(p.author_name) ? `<span class="gfrom anon">${ANON_AV}</span>` : `<span class="gfrom">${DEFAULT_AV}</span>`);
+  const face = `<span class="gfrom"${p.author_id ? ` data-au="${p.author_id}"` : ''}>${DEFAULT_AV}</span>`; // 예전 익명·로그인 없이 보낸 것도 기본 얼굴
   return face + (dotNew && !lsGet(SEEN_KEY)[p.id] ? `<i class="gnew" aria-label="${t('새 사진')}">${DOT('wow', { size: 20, tail: false, cls: 'hop' })}</i>` : '');
 }
 function fillTileFaces(root) {
@@ -4709,7 +4707,7 @@ function openPost(id) {
     <article class="post">
       <div class="post-h">
         <button class="icon-btn" data-close aria-label="${t('뒤로')}">${I.back}</button>
-        ${p.author_id ? `<a class="ph-av" href="${feedUrl(p.author_id)}" aria-label="${t('{name} 피드로 가기', { name: esc(p.author_name) })}"><div class="av sm av-def" data-pav>${DEFAULT_AV}</div></a>` : `<div class="av sm av-def">${isAnonName(p.author_name) ? ANON_AV : DEFAULT_AV}</div>`}
+        ${p.author_id ? `<a class="ph-av" href="${feedUrl(p.author_id)}" aria-label="${t('{name} 피드로 가기', { name: esc(p.author_name) })}"><div class="av sm av-def" data-pav>${DEFAULT_AV}</div></a>` : `<div class="av sm av-def">${DEFAULT_AV}</div>`}
         <div class="who"><b>${(() => { const nm = gp ? esc(p.author_name) : aname(p.author_name), n = p.author_id ? `<a class="ph-name" href="${feedUrl(p.author_id)}">${nm}</a>` : nm;
           return gp ? t('{name}<span style="font-weight:400;color:var(--sub)">님이 올림</span>', { name: n }) : t('{name}<span style="font-weight:400;color:var(--sub)">님이 보냄</span>', { name: n }); })()}</b>${gp && p.pinned_at ? `<span class="mchip">${II.pin} ${t('고정됨')}</span>` : ''}</div>
       </div>
@@ -5072,13 +5070,14 @@ async function openAdminReports() {
     if (!w.isConnected) return;
     if (error) return $l.innerHTML = `<p class="hint">${/not_admin/.test(error.message) ? t('관리자만 볼 수 있어요') : /admin_reports|does not exist|PGRST20/.test(error.message) ? t('관리자 기능 준비 중이에요') : esc(kerr(error))}</p>`;
     const kindL = { post: t('게시물'), comment: t('댓글'), user: t('사용자') };
-    $l.innerHTML = (data || []).length ? data.map((r, i) => `<div class="arow"><div class="arow-h"><b>${kindL[r.kind] || r.kind}</b> · ${t('신고 {n}건', { n: r.reports })} · <small>${ago(r.last_at)}</small></div>
+    $l.innerHTML = (data || []).length ? data.map((r, i) => `<div class="arow"><div class="arow-h"><b>${kindL[r.kind] || r.kind}</b> · ${t('신고 {n}건', { n: r.reports })} · <small>${ago(r.last_at)}</small>${r.kind !== 'user' ? ` · <em class="${r.hidden ? 'ahid' : 'avis'}">${r.hidden ? t('모두에게 가려짐') : t('아직 보임')}</em>` : ''}</div>
       <div class="arow-b">${r.thumb_path || r.image_path ? `<img src="${esc(photoUrl(r.thumb_path || r.image_path))}" alt="">` : ''}<span><b>${esc(r.author_name || '?')}</b>${r.author_banned ? ` <em class="ban">${t('정지됨')}</em>` : ''}<br>${esc((r.body || '').slice(0, 120))}<br><small>${t('사유')}: ${esc(r.reasons || '')}</small></span></div>
-      <div class="arow-a">${r.kind !== 'user' ? `<button class="btn" data-a="remove" data-i="${i}">${t('삭제')}</button>` : ''}<button class="btn danger" data-a="ban" data-i="${i}">${r.kind === 'user' ? t('정지') : t('삭제+정지')}</button><button class="btn" data-a="dismiss" data-i="${i}">${t('문제 없음')}</button></div></div>`).join('')
+      <div class="arow-a">${r.kind !== 'user' ? `<button class="btn" data-a="dismiss" data-i="${i}">${t('가림 해제')}</button><button class="btn" data-a="hide" data-i="${i}">${t('가림 유지')}</button>` : `<button class="btn" data-a="dismiss" data-i="${i}">${t('문제 없음')}</button>`}</div>
+      <div class="arow-a">${r.kind !== 'user' ? `<button class="btn" data-a="remove" data-i="${i}">${t('삭제')}</button>` : ''}<button class="btn danger" data-a="ban" data-i="${i}">${r.kind === 'user' ? t('정지') : t('삭제+정지')}</button></div></div>`).join('')
       : `<p class="hint" style="text-align:center;padding:24px 0">${t('처리할 신고가 없어요')}</p>`;
     $l.querySelectorAll('[data-a]').forEach(b => b.onclick = async () => {
       const r = data[+b.dataset.i], a = b.dataset.a;
-      if (a !== 'dismiss' && !await ask(a === 'ban' ? t('이 콘텐츠를 삭제하고 올린 사람의 이용을 정지할까요?') : t('이 콘텐츠를 삭제할까요?'), { ok: t('확인'), danger: true })) return;
+      if ((a === 'ban' || a === 'remove') && !await ask(a === 'ban' ? t('이 콘텐츠를 삭제하고 올린 사람의 이용을 정지할까요?') : t('이 콘텐츠를 삭제할까요?'), { ok: t('확인'), danger: true })) return;
       const { error } = await sb.rpc('admin_moderate', { p_kind: r.kind, p_target: r.target_id, p_action: a });
       error ? toast(kerr(error)) : (toast(t('처리했어요')), paint());
     });
@@ -5189,7 +5188,7 @@ function postItems(id) {
     !author && !owner && st === 'approved' ? it(t('이 게시물 숨기기'), `hideForMe('${id}')`) : '',
     !author && !owner && st === 'approved' ? it(t('신고하기'), later(p.group_id ? `reportPost('${id}')` : `reportContent('post', '${id}')`), true) : '',
     !author && p.author_id && p.author_id !== me.id ? it(t('{name}님 차단', { name: esc(p.author_name) }), `blockUser('${p.author_id}', '${name}')`, true) : '', // 그룹·친구 피드 모두: 보낸(올린) 사람 차단
-    !p.group_id && owner && !p.author_id && p.author_name !== '탈퇴한 친구' ? it(t(isAnonName(p.author_name) ? '이 익명 친구 차단' : '보낸 사람 차단'), `blockAnon('${id}')`, true) : '',
+    !p.group_id && owner && !p.author_id && p.author_name !== '탈퇴한 친구' ? it(t('보낸 사람 차단'), `blockAnon('${id}')`, true) : '',
     p.group_id ? (owner || author ? it(t('삭제'), `deleteGroupPost('${id}')`, true) : '')
       : owner ? (st === 'approved' ? it(t('피드에서 내리기'), `closeSheet();closeViewer();setTimeout(() => hidePost('${id}'), 250)`, true) : it(t(st === 'pending' ? '거절하기' : '완전히 삭제'), `removePost('${id}')`, true))
       : author && st === 'pending' ? it(t('보낸 사진 삭제'), `deleteMyPost('${id}')`, true) : '',
@@ -5199,7 +5198,7 @@ function postMenu(id) { const h = postItems(id); if (h) menu(h); }
 // 익명으로 보낸 친구 차단: 누군지는 알려주지 않고, 그 사람이 더는 내 피드에 못 보내게(38 SQL)
 async function blockAnon(id) {
   closeSheet();
-  if (!(await ask(t('이 사진을 보낸 사람을 차단할까요? 누군지는 알려주지 않아요. 차단하면 그 사람은 내 피드에 더 보낼 수 없어요.'), { ok: t('차단'), danger: true }))) return;
+  if (!(await ask(t('이 사진을 보낸 사람을 차단할까요? 차단하면 그 사람은 내 피드에 더 보낼 수 없어요.'), { ok: t('차단'), danger: true }))) return;
   const { data, error } = await sb.rpc('block_anon_sender', { p_post: id });
   if (error) return toast(t('지금은 차단할 수 없어요. 잠시 후 다시 해 주세요'));
   toast(data ? t('보낸 사람을 차단했어요') : t('예전에 보낸 사진이라 보낸 사람을 찾을 수 없어요. 신고하거나 사진을 거절해 주세요'));
@@ -5781,7 +5780,7 @@ function finishNotis(raw, grouped) {
     });
   }
   items = items.filter(i => !i.uid || !BLOCKED.has(i.uid)); // 차단한 사람의 알림은 숨김
-  items.forEach(i => { i.name = i.prof?.name || (i.name === '익명의 친구' ? t(i.name) : i.name) || t('친구'); });
+  items.forEach(i => { i.name = i.prof?.name || (i.name === '익명의 친구' ? t('이전에 보낸 친구') : i.name) || t('친구'); });
   items.sort((a, b) => new Date(b.at) - new Date(a.at));
   NOTI.items = items.slice(0, 60); NOTI.at = Date.now();
   const seen = notiSeen();
@@ -6532,7 +6531,7 @@ async function approve(id) {
   Object.assign(p, { status: 'approved', approved_at: at }); S.approved.push(p);
   S.justApproved = id; paintProfile();
   navigator.vibrate?.(8);
-  toast(t('{name}의 사진을 피드에 올렸어요', { name: p.author_name === '익명의 친구' ? t(p.author_name) : p.author_name }), { label: t('되돌리기'), fn: async () => {
+  toast(t('{name}의 사진을 피드에 올렸어요', { name: p.author_name === '익명의 친구' ? t('이전에 보낸 친구') : p.author_name }), { label: t('되돌리기'), fn: async () => {
     const { error } = await sb.from('posts').update({ status: 'pending', approved_at: null }).eq('id', id);
     if (error) return toast(kerr(error));
     S.approved = S.approved.filter(x => x.id !== id);
@@ -7316,8 +7315,20 @@ function reportContent(kind, id) {
       document.querySelector(`.reel[data-id="${id}"]`)?.remove();
       if (G.g && !document.querySelector('.reels')) paintGroup();
     }
-    toast(t('신고했어요. 알려 줘서 고마워요'));
+    reportDone(kind, id);
   });
+}
+// 신고 뒤 안내: 내 화면에서는 안 보이고 24시간 안에 확인 · 바로 그 사람 차단도
+function reportDone(kind, id) {
+  const p = kind === 'post' ? findAny(id) : null, who = kind === 'user' ? id : p?.author_id;
+  const name = kind === 'user' ? (CACHE.prof?.get?.(id)?.name || '') : p?.author_name || '';
+  const gone = kind === 'post' ? t('이 게시물은 이제 내 화면에 보이지 않아요.') : kind === 'comment' ? t('이 댓글은 이제 내 화면에 보이지 않아요.') : '';
+  const canBlock = who && me && who !== me.id && !BLOCKED.has(who);
+  const w = sheet(`<div class="rdone">${DOT('happy', { size: 56 })}<h3>${t('신고했어요')}</h3>
+    <p>${t('알려 줘서 고마워요.')} ${gone}<br>${t('운영팀이 24시간 안에 확인하고 조치할게요.')}</p>
+    ${canBlock ? `<button class="btn block" data-blk>${name ? t('{name}님 차단하기', { name: esc(name) }) : t('이 사용자 차단하기')}</button>` : ''}
+    <button class="btn primary block" onclick="closeSheet()">${t('확인')}</button></div>`);
+  w.querySelector('[data-blk]')?.addEventListener('click', () => { closeSheet(); setTimeout(() => blockUser(who, name), 250); });
 }
 // 차단(30 SQL): 서로의 게시물·댓글이 안 보이고 친구 관계가 끊김
 let BLOCKED = new Set();

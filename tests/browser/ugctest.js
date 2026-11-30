@@ -35,7 +35,10 @@ ok(await p.evaluate(async id=>(await sb.from('post_hides').select('*').eq('post_
 // 신고하면 바로 사라짐
 const id2=await p.evaluate(()=>curReel(document.getElementById('sreels'))?.dataset.id);
 if(id2){await p.evaluate(id=>reportContent('post',id),id2);await W(500);await p.evaluate(()=>document.querySelector('[data-r]').click());await W(900);
-ok(await p.evaluate(id=>!document.querySelector(`.reel[data-id="${id}"]`),id2),'신고하면 바로 사라짐');}
+ok(await p.evaluate(id=>!document.querySelector(`.reel[data-id="${id}"]`),id2),'신고하면 바로 사라짐');
+const rd=await p.evaluate(()=>{const w=document.querySelector('.sheet-wrap:not(.closing) .rdone');return w?{t:w.textContent,blk:!!w.querySelector('[data-blk]')}:null});
+ok(rd&&/신고했어요/.test(rd.t)&&/이 게시물은 이제 내 화면에 보이지 않아요/.test(rd.t)&&/24시간/.test(rd.t),'신고 뒤 안내: 내 화면에서 안 보임·24시간 '+JSON.stringify(rd));
+await p.evaluate(()=>closeSheet());await W(300);}
 ok(await p.evaluate(()=>{const d=document.createElement('div');reportContent('post','x');const t=document.querySelector('.sheet-wrap:not(.closing)').textContent;closeSheet();return /24시간/.test(t)&&/contact@candid-feed.com/.test(t)}),'신고 창에 24시간·연락처');
 // 댓글 욕설
 await p.evaluate(()=>closeViewer());await W(600);
@@ -65,5 +68,8 @@ const out=await p.evaluate(()=>{const b=document.querySelector('#tgout'),r=b.get
 ok(out.mid&&/rgba\(0, 0, 0, 0\)|transparent/.test(out.bg),'로그아웃은 가운데, 배경 없음 '+JSON.stringify(out));
 await p.evaluate(()=>renderBanned());await W(200);
 ok(await p.evaluate(()=>/이용이 제한된/.test(document.body.textContent)&&!!document.querySelector('a[href^="mailto:contact@candid-feed.com"]')),'정지 화면에 안내·연락처');
+// 예전 익명 게시물은 '이전에 보낸 친구'로
+ok(await p.evaluate(()=>aname('익명의 친구')==='이전에 보낸 친구'),'예전 익명 이름은 "이전에 보낸 친구"로 보임');
+ok(await p.evaluate(()=>!/익명/.test(document.body.innerText)),'화면 어디에도 "익명"이 안 보임');
 ok(errs.length===0,'자바스크립트 오류 없음'+(errs.length?': '+errs.join(' | '):''));
 await b.close();console.log(fails?'\n실패 '+fails+'개':'\n모두 통과');})();
