@@ -174,10 +174,12 @@ grant execute on function public.my_notifications(int) to authenticated;
 -- 5) 댓글 좋아요: 한 사람이 한 댓글에 하나. 볼 수 있는 댓글에만 누를 수 있고, 내 것만 취소
 create table if not exists public.comment_likes (
   comment_id uuid not null references public.comments (id) on delete cascade,
-  user_id uuid not null default auth.uid() references public.profiles (id) on delete cascade,
+  user_id uuid not null default auth.uid() references auth.users (id) on delete cascade, -- profiles 와 이으면 댓글↔프로필 연결이 하나 더 생겨 profiles(...) 불러오기가 PGRST201 로 깨짐
   created_at timestamptz not null default now(),
   primary key (comment_id, user_id)
 );
+alter table public.comment_likes drop constraint if exists comment_likes_user_id_fkey;
+alter table public.comment_likes add constraint comment_likes_user_id_fkey foreign key (user_id) references auth.users (id) on delete cascade;
 create index if not exists comment_likes_user_idx on public.comment_likes (user_id);
 alter table public.comment_likes enable row level security;
 drop policy if exists "comment likes read" on public.comment_likes;
