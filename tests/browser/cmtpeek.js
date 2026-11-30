@@ -19,12 +19,13 @@ await p.evaluate(()=>closeSheet());await W(600);
 ok(await p.evaluate(id=>document.querySelector(`#sreels .reel[data-id="${id}"] .rcb:not(.leave) .rcb-t`)?.textContent==='방금 쓴 댓글',id),'창을 닫은 뒤에도 말풍선 유지');
 // 지우면 사라짐
 await p.evaluate(id=>document.querySelector(`#sreels .reel[data-id="${id}"] [data-cmt]`).click(),id);await W(900);
-const hasDel=await p.evaluate(()=>!!document.querySelector('[data-del]'));
-if(hasDel){await p.evaluate(()=>document.querySelector('[data-del]').click());await W(400);
+await p.evaluate(()=>document.querySelector('[data-cl] .crow [data-cmore]').click());await W(200);
+const hasDel=await p.evaluate(()=>!!document.querySelector('.cmenu [data-act=del]'));await p.evaluate(()=>document.querySelector('.cmenu')?.remove());
+if(hasDel){await p.evaluate(()=>(()=>{document.querySelector('[data-cl] .crow [data-cmore]').click();return new Promise(r=>setTimeout(()=>{document.querySelector('.cmenu [data-act=del]').click();r()},50))})());await W(400);
 ok(await p.evaluate(()=>!!document.querySelector('.askw')&&/삭제할까요/.test(document.querySelector('.askw').textContent)),'삭제를 누르면 "댓글을 삭제할까요?" 확인 창');
 await p.evaluate(()=>document.querySelector('.askw [data-n]').click());await W(600);
 ok(await p.evaluate(()=>document.querySelectorAll('[data-cl] .crow').length===1),'취소하면 댓글이 그대로');
-await p.evaluate(()=>document.querySelector('[data-del]').click());await W(400);await p.evaluate(()=>document.querySelector('.askw [data-y]').click());await W(1200);
+await p.evaluate(()=>(()=>{document.querySelector('[data-cl] .crow [data-cmore]').click();return new Promise(r=>setTimeout(()=>{document.querySelector('.cmenu [data-act=del]').click();r()},50))})());await W(400);await p.evaluate(()=>document.querySelector('.askw [data-y]').click());await W(1200);
 ok(await p.evaluate(id=>{const r=document.querySelector(`#sreels .reel[data-id="${id}"]`);return r.querySelector('.rcpeek').hidden&&!r.querySelector('.rcb')},id),'댓글을 지우면 말풍선도 사라짐');}
 else ok(false,'삭제 버튼 없음');
 await p.evaluate(()=>closeSheet());await W(400);

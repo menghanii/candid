@@ -978,4 +978,6 @@
  "이 게시물을 볼 수 있는 친구": "Friends who can see this post",
  "{n}님이 내 댓글에 답글을 남겼어요: “{c}”": "{n} replied to your comment: “{c}”",
  "{n}님이 댓글에서 나를 언급했어요: “{c}”": "{n} mentioned you in a comment: “{c}”",
+ "댓글 좋아요": "Like comment",
+ "로그인하고 좋아요를 눌러 주세요": "Log in to like",
 };

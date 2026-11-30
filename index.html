@@ -252,6 +252,16 @@
   .crow { display:flex; gap:10px; padding:10px 0; font-size:14px; line-height:1.45; }
   .crow small { color:var(--sub); font-size:11px; }
   .cdel { flex:none; align-self:center; background:none; border:0; color:var(--sub); font-size:12px; }
+  .crow { position:relative; }
+  .cact { flex:none; display:flex; align-items:center; gap:2px; align-self:center; }
+  .cact[hidden] { display:none; }
+  .clk { display:flex; align-items:center; gap:3px; min-width:34px; height:32px; padding:0 4px; background:none; border:0; color:var(--sub); font-size:11px; font-weight:700; }
+  .clk svg { width:15px; height:15px; } .clk b { min-width:6px; font-variant-numeric:tabular-nums; }
+  .clk.on { color:#ff3b5c; } .clk.on svg path { fill:currentColor; }
+  .cact .cdel { width:30px; height:32px; font-size:15px; letter-spacing:1px; }
+  .cmenu { position:absolute; right:0; top:calc(100% - 6px); z-index:6; min-width:140px; padding:4px; border-radius:12px; background:var(--card); border:1px solid var(--line); box-shadow:0 10px 26px rgba(0,0,0,.28); }
+  .cmenu button { display:block; width:100%; padding:10px 12px; border:0; border-radius:8px; background:none; color:var(--fg); font:inherit; font-size:14px; font-weight:600; text-align:left; }
+  .cmenu button.danger { color:#ff453a; } .cmenu button:active { background:var(--soft); }
   /* 답글: 한 단계 들여쓰기(답글의 답글도 같은 칸), 기본은 접혀 있고 '답글 n개 보기'로 펼침 */
   .crow.sub { padding-left:42px; padding-top:6px; }
   .crow.sub .c-av .av { width:26px; height:26px; font-size:11px; }
@@ -1119,6 +1129,7 @@
   .lib-cell { position:absolute; left:0; top:0; padding:0; border:0; background:var(--soft); overflow:hidden; }
   .lib-cell img { width:100%; height:100%; object-fit:cover; display:block; pointer-events:none; }
   .lib-cell.on img { opacity:.72; }
+  .libw.busy .lib-cell:not(.on) { opacity:.45; } /* 추가를 누른 뒤: 고른 것만 또렷하게, 나머지는 못 고름 */
   .lib-cell.dim { opacity:.35; } /* 사진만 고르는 곳에서 영상은 흐리게 */
   .lib-cell.on::after { content:""; position:absolute; inset:0; box-shadow:inset 0 0 0 3px var(--accent); }
   .lib-n { position:absolute; top:6px; right:6px; width:22px; height:22px; border-radius:50%; border:1.5px solid rgba(255,255,255,.9); background:rgba(0,0,0,.18); color:#fff; font-size:12px; font-weight:800; display:flex; align-items:center; justify-content:center; }
@@ -2311,7 +2322,7 @@ document.addEventListener('click', e => {
   const u = new URL(a.href, location.href);
   if (u.origin !== location.origin || u.pathname !== location.pathname) return;
   e.preventDefault();
-  const pg = a.closest('.overlay.page'), ore = a.closest('.oreel');
+  const pg = a.closest('.overlay.page'), ore = a.closest('.oreel') || (a.closest('.sheet-wrap') ? document.querySelector('.oreel') : null); // Candids 위 댓글 창의 링크(댓글 단 친구 등)면 뒤의 Candids 보기도 닫아야 이동한 화면이 보임
   if (ore?._desc) { const R = ore.querySelector('#sreels'), V = R.getBoundingClientRect(); const cur = curReel(R); saveViewState({ viewer: { ...ore._desc, startId: cur?.dataset.id || ore._desc.startId } }); }
   else if (pg?.dataset.pid) saveViewState({ postId: pg.dataset.pid });
   if (a.closest('.overlay, .sheet-wrap')) { document.querySelector('.overlay')?.remove(); closeSheet(); } // 게시물·시트 안의 링크(작성자·댓글 단 사람 등): 닫고 이동
@@ -3472,7 +3483,7 @@ function focusPostComments(btn) {
   setTimeout(() => sec.querySelector('[data-cin]')?.focus({ preventScroll: true }), 350);
 }
 // 답글·언급(47 SQL). SQL 전이면 칸이 없어 예전처럼(답글·언급 없이) 동작
-let CMT_V2 = true;
+let CMT_V2 = true, CLIKE_OK = true; // CLIKE_OK: 댓글 좋아요 표(47 SQL)
 const CMT_OLD = 'id, body, created_at, edited_at, user_id, profiles(name, avatar_url)';
 const CMT_COLS = 'id, body, created_at, edited_at, user_id, parent_id, reply_to, mentions, profiles(name, avatar_url)';
 // 댓글 본문: 언급(@이름)은 파란 굵은 글씨, 누르면 그 친구 피드(긴 이름부터 바꿔서 '@지'가 '@지수'를 먹지 않게)
@@ -3485,6 +3496,7 @@ function mountComments(w, id, ownerId, p) {
   if (!w) return;
   const isQ = p?.media_type === 'question', open = new Set(); // 펼친 답글 묶음(원래 댓글 id)
   let data = [], reply = null, ments = []; // reply = { root, uid, name } · ments = 이번에 고른 언급 [{ id, n }]
+  let likes = new Map(); // 댓글 id → { n: 좋아요 수, me: 내가 눌렀는지 }
   const canReply = () => CMT_V2 && !!me && !isQ;
   const paint = async () => {
     const q = cols => sb.from('comments').select(cols).eq('post_id', id).order('created_at', { ascending: true });
@@ -3494,6 +3506,12 @@ function mountComments(w, id, ownerId, p) {
     if (!w.isConnected) return;
     if (r.error) return w.querySelector('[data-cl]').innerHTML = `<p class="hint">${esc(kerr(r.error))}</p>`;
     data = r.data || [];
+    if (CLIKE_OK && data.length) { // 댓글 좋아요(47 SQL 전이면 표가 없어 하트를 안 보임)
+      const lk = await sb.from('comment_likes').select('comment_id, user_id').in('comment_id', data.map(c => c.id));
+      if (lk.error) { if (/comment_likes/.test(lk.error.message)) CLIKE_OK = false; }
+      else { likes = new Map(); (lk.data || []).forEach(x => { const v = likes.get(x.comment_id) || { n: 0, me: false }; v.n++; if (me && x.user_id === me.id) v.me = true; likes.set(x.comment_id, v); }); }
+      if (!w.isConnected) return;
+    }
     const s = SOC.get(id); if (s) { s.comments = data.length; paintSoc(id); }
     setPeek(id, data.filter(c => !c.parent_id)); // 말풍선에는 원래 댓글만(답글 제외)
     const kids = new Map(), ids = new Set(data.map(c => c.id));
@@ -3501,9 +3519,7 @@ function mountComments(w, id, ownerId, p) {
     const roots = data.filter(c => !c.parent_id || !ids.has(c.parent_id));
     const row = (c, sub) => `
       <div class="crow${sub ? ' sub' : ''}" data-cid="${c.id}"><a href="${feedUrl(c.user_id)}" class="c-av" aria-label="${t('{name} 피드로 가기', { name: esc(c.profiles?.name || t('친구')) })}">${avatar(c.profiles, 'xs')}</a><div style="flex:1;min-width:0"><a href="${feedUrl(c.user_id)}" class="c-name"><b>${esc(c.profiles?.name || t('친구'))}</b></a> <small>${ago(c.created_at)}${c.edited_at ? ` · <span class="edited">${t('수정됨')}</span>` : ''}${canReply() ? ` · <button class="crep" data-rep="${c.id}">${t('답글 달기')}</button>` : ''}</small><div class="cbody">${cmtBody(c)}</div></div>
-        ${me && c.user_id === me.id ? `<button class="cdel" data-edit="${c.id}" aria-label="${t('댓글 수정')}">${t('수정')}</button>` : ''}
-        ${me && (c.user_id === me.id || ownerId === me.id) ? `<button class="cdel" data-del="${c.id}" aria-label="${t('댓글 삭제')}">${t('삭제')}</button>` : ''}
-        ${me && c.user_id !== me.id ? `<button class="cdel" data-cmore="${c.id}" aria-label="${t('더보기')}">⋯</button>` : ''}</div>`;
+        <div class="cact">${CLIKE_OK ? (() => { const v = likes.get(c.id) || { n: 0, me: false }; return `<button class="clk${v.me ? ' on' : ''}" data-lk="${c.id}" aria-pressed="${v.me}" aria-label="${t('댓글 좋아요')}">${I.heart}<b>${v.n || ''}</b></button>`; })() : ''}${me ? `<button class="cdel" data-cmore="${c.id}" aria-label="${t('더보기')}">⋯</button>` : ''}</div></div>`;
     w.querySelector('[data-cl]').innerHTML = roots.length ? roots.map(c => {
       const k = kids.get(c.id) || []; if (!k.length) return row(c);
       return row(c) + (open.has(c.id) ? k.map(x => row(x, true)).join('') + `<button class="cmore" data-tog="${c.id}">${t('답글 숨기기')}</button>`
@@ -3511,36 +3527,60 @@ function mountComments(w, id, ownerId, p) {
     }).join('') : `<p class="hint" style="text-align:center;padding:24px 0">${t('첫 댓글을 남겨 보세요')}</p>`;
     w.querySelectorAll('[data-tog]').forEach(b => b.onclick = () => { const k = b.dataset.tog; open.has(k) ? open.delete(k) : open.add(k); paint(); });
     w.querySelectorAll('[data-rep]').forEach(b => b.onclick = () => startReply(data.find(x => x.id === b.dataset.rep)));
-    w.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
-      const n = (kids.get(b.dataset.del) || []).length;
-      if (!await ask(n ? t('댓글을 삭제할까요?\n답글 {n}개도 함께 삭제돼요', { n }) : t('댓글을 삭제할까요?'), { ok: t('삭제'), danger: true })) return;
-      b.disabled = true;
-      const { error } = await sb.from('comments').delete().eq('id', b.dataset.del);
-      if (error) b.disabled = false;
-      error ? toast(kerr(error)) : paint();
+    w.querySelectorAll('[data-lk]').forEach(b => b.onclick = async () => {
+      if (!me) return toast(t('로그인하고 좋아요를 눌러 주세요'));
+      const cid = b.dataset.lk, v = likes.get(cid) || { n: 0, me: false }, on = !v.me;
+      likes.set(cid, { n: Math.max(0, v.n + (on ? 1 : -1)), me: on }); // 먼저 바꿔 보여 주고
+      b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.querySelector('b').textContent = likes.get(cid).n || '';
+      const { error } = on ? await sb.from('comment_likes').insert({ comment_id: cid, user_id: me.id }) : await sb.from('comment_likes').delete().eq('comment_id', cid).eq('user_id', me.id);
+      if (error && !/duplicate|23505/.test(error.message)) { likes.set(cid, v); toast(kerr(error)); paint(); } // 실패하면 되돌림
     });
-    w.querySelectorAll('[data-cmore]').forEach(b => b.onclick = () => {
+    // ⋯: 댓글 창 안에 작은 메뉴(시트를 새로 열면 댓글 창이 닫혀서). 내 댓글 = 수정·삭제, 내 게시물의 남 댓글 = 삭제·신고·차단, 그 외 = 신고·차단
+    w.querySelectorAll('[data-cmore]').forEach(b => b.onclick = e => {
+      e.stopPropagation();
       const c = data.find(x => x.id === b.dataset.cmore); if (!c) return;
-      menu(`<button class="menu-item danger" onclick="closeSheet();setTimeout(() => reportContent('comment', '${c.id}'), 250)">${t('댓글 신고')}</button>
-        <button class="menu-item danger" onclick="blockUser('${c.user_id}', '${esc(c.profiles?.name || '').replace(/'/g, '&#39;')}')">${t('{name}님 차단', { name: esc(c.profiles?.name || t('친구')) })}</button>`);
+      w.querySelector('.cmenu')?.remove();
+      const mine = c.user_id === me.id, items = [];
+      if (mine) items.push(['edit', t('수정')]);
+      if (mine || ownerId === me.id) items.push(['del', t('삭제'), 1]);
+      if (!mine) items.push(['report', t('댓글 신고'), 1], ['block', t('{name}님 차단', { name: c.profiles?.name || t('친구') }), 1]);
+      const m = document.createElement('div'); m.className = 'cmenu';
+      m.innerHTML = items.map(([k, l, d]) => `<button type="button" data-act="${k}"${d ? ' class="danger"' : ''}>${esc(l)}</button>`).join('');
+      b.closest('.crow').appendChild(m);
+      const off = ev => { if (!m.contains(ev.target)) { m.remove(); document.removeEventListener('pointerdown', off, true); } };
+      setTimeout(() => document.addEventListener('pointerdown', off, true), 0);
+      m.querySelectorAll('[data-act]').forEach(x => x.onclick = () => {
+        m.remove(); document.removeEventListener('pointerdown', off, true);
+        const k = x.dataset.act;
+        if (k === 'edit') editC(c, b.closest('.crow'));
+        else if (k === 'del') delC(c);
+        else if (k === 'report') { closeSheet(); setTimeout(() => reportContent('comment', c.id), 250); }
+        else if (k === 'block') blockUser(c.user_id, c.profiles?.name || '');
+      });
     });
-    // 내 댓글 수정: 그 자리에서 입력칸으로 바꿔 고치기(Enter 저장 · Esc 취소). 언급은 본문에 이름이 남아 있는 것만 서버가 유지
-    w.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => {
-      const c = data.find(x => x.id === b.dataset.edit), row = b.closest('.crow'), body = row.querySelector('.cbody');
-      if (!c || row.querySelector('.cedit')) return;
-      body.outerHTML = `<div class="cedit"><input class="field" maxlength="200" value="${esc(c.body)}"><button class="btn primary">${t('저장')}</button></div>`;
-      row.querySelectorAll('.cdel').forEach(x => x.hidden = true);
-      const inp2 = row.querySelector('.cedit input'), ok = row.querySelector('.cedit .btn');
-      inp2.focus(); inp2.setSelectionRange(inp2.value.length, inp2.value.length);
-      const save = async () => {
-        const v = inp2.value.trim(); if (!v || v === c.body) return paint();
-        ok.disabled = true;
-        const { error } = await sb.from('comments').update({ body: v, edited_at: new Date().toISOString() }).eq('id', c.id);
-        if (error) { ok.disabled = false; return toast(/edited_at|permission|42501/.test(error.message) ? t('수정 기능 준비 중이에요') : kerr(error)); }
-        paint();
-      };
-      ok.onclick = save; inp2.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) save(); if (e.key === 'Escape') { e.stopPropagation(); paint(); } };
-    });
+  };
+  const delC = async c => {
+    const n = data.filter(x => x.parent_id === c.id).length;
+    if (!await ask(n ? t('댓글을 삭제할까요?\n답글 {n}개도 함께 삭제돼요', { n }) : t('댓글을 삭제할까요?'), { ok: t('삭제'), danger: true })) return;
+    const { error } = await sb.from('comments').delete().eq('id', c.id);
+    error ? toast(kerr(error)) : paint();
+  };
+  // 내 댓글 수정: 그 자리에서 입력칸으로 바꿔 고치기(Enter 저장 · Esc 취소). 언급은 본문에 이름이 남아 있는 것만 서버가 유지
+  const editC = (c, row) => {
+    const body = row.querySelector('.cbody');
+    if (!c || !body || row.querySelector('.cedit')) return;
+    body.outerHTML = `<div class="cedit"><input class="field" maxlength="200" value="${esc(c.body)}"><button class="btn primary">${t('저장')}</button></div>`;
+    row.querySelector('.cact')?.setAttribute('hidden', '');
+    const inp2 = row.querySelector('.cedit input'), ok = row.querySelector('.cedit .btn');
+    inp2.focus(); inp2.setSelectionRange(inp2.value.length, inp2.value.length);
+    const save = async () => {
+      const v = inp2.value.trim(); if (!v || v === c.body) return paint();
+      ok.disabled = true;
+      const { error } = await sb.from('comments').update({ body: v, edited_at: new Date().toISOString() }).eq('id', c.id);
+      if (error) { ok.disabled = false; return toast(/edited_at|permission|42501/.test(error.message) ? t('수정 기능 준비 중이에요') : kerr(error)); }
+      paint();
+    };
+    ok.onclick = save; inp2.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) save(); if (e.key === 'Escape') { e.stopPropagation(); paint(); } };
   };
   paint();
   if (isQ && me && !canAnswerQuestion(p)) w.querySelector('.cbar')?.remove(); // 답변은 주인/그룹 멤버만
@@ -7343,6 +7383,7 @@ async function openLibrary(max = 10, { photosOnly = false } = {}) {
     const $title = $('.lib-title'), $albums = $('.lib-albums'), $albumsIn = $('.lib-albums-in');
     const albumName = () => LIB.albumName || t('최근 항목');
     $title.onclick = async () => {
+      if (el.classList.contains('busy')) return;
       if (!$albums.hidden) { $albums.hidden = true; return; }
       if (!LIB.albums) { try { LIB.albums = ((await P.libAlbums()).albums || []); } catch { LIB.albums = []; } }
       const row = (id, name, count, on, sub) => `<button class="lib-album${on ? ' on' : ''}" data-a="${esc(id || '')}" data-s="${sub == null ? '' : sub}"><span>${esc(name)}</span>${count != null ? `<small>${count}</small>` : ''}${on ? `<i>${II.check}</i>` : ''}</button>`;
@@ -7363,6 +7404,7 @@ async function openLibrary(max = 10, { photosOnly = false } = {}) {
     $albums.querySelector('.lib-albums-dim').onclick = () => { $albums.hidden = true; };
     $('[data-ok]').onclick = async () => {
       const b = $('[data-ok]'); b.disabled = true; b.textContent = t('준비 중…');
+      el.classList.add('busy'); // 추가를 누른 뒤(iCloud 에서 받는 중 등)에는 다른 칸 선택·앨범 바꾸기를 막음
       let prog = null; // iCloud 에서 받는 중이면 진행률(앱이 알려 줌)
       try { prog = await P.addListener?.('libProgress', e => { b.textContent = t('iCloud에서 받는 중 {p}%', { p: Math.min(99, Math.round((e?.p || 0) * 100)) }); }); } catch {}
       try {
@@ -7375,7 +7417,7 @@ async function openLibrary(max = 10, { photosOnly = false } = {}) {
         }));
         if (history.state?.lib) { dropLayer('lib'); history.back(); }
         finish(items);
-      } catch (e) { toast(kerr(e)); b.disabled = false; b.textContent = t('추가 {n}', { n: sel.length }); }
+      } catch (e) { toast(kerr(e)); el.classList.remove('busy'); b.disabled = false; b.textContent = t('추가 {n}', { n: sel.length }); }
     };
     // 끌기: 머리를 잡고 위(전체 화면)·아래(반/닫기). 반 높이일 땐 사진 칸에서 위로 밀어도 전체 화면
     const down = e => { if (e.target.closest('.lib-albums')) return; if (e.target.closest('.lib-sc')) return; drag = { y: e.clientY, t: Date.now(), base: full ? 0 : HALF(), grid: false, moved: false }; };
@@ -7414,7 +7456,7 @@ async function openLibrary(max = 10, { photosOnly = false } = {}) {
       else if (ids.some(id => !libGaveUp(id))) setTimeout(() => { if (sc.isConnected) { drawn = ''; render(); } }, 1500); // 다시 시도는 천천히
     };
     inner.addEventListener('click', e => {
-      const b = e.target.closest('.lib-cell'); if (!b) return;
+      const b = e.target.closest('.lib-cell'); if (!b || el.classList.contains('busy')) return;
       const id = LIB.ids[+b.dataset.i], k = sel.indexOf(id);
       if (photosOnly && LIB.dur[+b.dataset.i]) return toast(t('사진만 고를 수 있어요'));
       if (k >= 0) sel.splice(k, 1); else if (max === 1) { sel.length = 0; sel.push(id); } // 한 장만: 다른 걸 누르면 바꿈

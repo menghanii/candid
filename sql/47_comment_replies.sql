@@ -1,4 +1,4 @@
--- candid. 댓글 답글 + 친구 언급(@): SQL Editor 에 붙여넣고 Run (여러 번 실행해도 안전). 46 이후 실행
+-- candid. 댓글 답글 + 친구 언급(@) + 댓글 좋아요: SQL Editor 에 붙여넣고 Run (여러 번 실행해도 안전). 46 이후 실행
 --
 -- 1) 답글: comments.parent_id = 원래 댓글(항상 1단계. 답글에 단 답글도 원래 댓글에 붙음), reply_to = 누구에게 단 답글인지
 -- 2) 언급: comments.mentions = [{ "id": 사용자 id, "n": 쓸 때의 이름 }]
@@ -6,6 +6,7 @@
 -- 3) 언급 후보: mention_candidates(게시물) = 나와 친구(서로 중 한쪽이라도 추가) + 이 게시물에 댓글 단 사람 + 주인·올린 사람 중
 --    그 게시물을 볼 수 있는 사람
 -- 4) 알림 목록(my_notifications)에 '답글'·'언급' 추가. 한 댓글로 같은 사람에게 겹치면 하나만(내 게시물 댓글 > 답글 > 언급)
+-- 5) 댓글 좋아요(comment_likes): 맨 끝
 -- 푸시: notify-owner 함수를 다시 배포하고 Database → Webhooks 에 comments Insert 를 추가(README 참고)
 
 alter table public.comments add column if not exists parent_id uuid references public.comments (id) on delete cascade;
@@ -168,3 +169,22 @@ language sql stable security definer set search_path = '' as $$
 $$;
 revoke all on function public.my_notifications(int) from public, anon;
 grant execute on function public.my_notifications(int) to authenticated;
+
+-- 5) 댓글 좋아요: 한 사람이 한 댓글에 하나. 볼 수 있는 댓글에만 누를 수 있고, 내 것만 취소
+create table if not exists public.comment_likes (
+  comment_id uuid not null references public.comments (id) on delete cascade,
+  user_id uuid not null default auth.uid() references public.profiles (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (comment_id, user_id)
+);
+create index if not exists comment_likes_user_idx on public.comment_likes (user_id);
+alter table public.comment_likes enable row level security;
+drop policy if exists "comment likes read" on public.comment_likes;
+create policy "comment likes read" on public.comment_likes for select using (exists (select 1 from public.comments c where c.id = comment_id));
+drop policy if exists "comment likes add" on public.comment_likes;
+create policy "comment likes add" on public.comment_likes for insert to authenticated
+  with check (user_id = auth.uid() and exists (select 1 from public.comments c where c.id = comment_id));
+drop policy if exists "comment likes remove" on public.comment_likes;
+create policy "comment likes remove" on public.comment_likes for delete to authenticated using (user_id = auth.uid());
+grant select on public.comment_likes to anon, authenticated;
+grant insert, delete on public.comment_likes to authenticated;

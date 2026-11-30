@@ -58,9 +58,39 @@ ok(n0>1&&await p.evaluate(nm=>document.querySelector('[data-cin]').value==='@'+n
 // 3) 말풍선에는 원래 댓글만
 ok(await p.evaluate(id=>{const l=CPEEK.get(id)||[];return l.length===2&&l.every(c=>!c.parent_id)},PID),'Candids 말풍선 목록엔 답글이 빠짐');
 // 4) 답글 있는 댓글 삭제 확인
-await p.evaluate(()=>{const r=[...document.querySelectorAll('[data-cl] .crow')].find(x=>!x.classList.contains('sub')&&/레전드/.test(x.textContent));(r.querySelector('[data-del]')||{click(){}}).click();});await W(400);
+await p.evaluate(()=>{const r=[...document.querySelectorAll('[data-cl] .crow')].find(x=>!x.classList.contains('sub')&&/레전드/.test(x.textContent));r.querySelector('[data-cmore]').click();});await W(200);
+const acts=await p.evaluate(()=>[...document.querySelectorAll('.cmenu [data-act]')].map(b=>b.dataset.act).join());
+ok(acts==='report,block','남의 게시물의 남 댓글 ⋯ = 신고·차단 ('+acts+')');
+await p.mouse.click(5,5);await W(200);ok(await p.evaluate(()=>!document.querySelector('.cmenu')),'메뉴 밖을 누르면 닫힘');
+// 내 댓글에 답글이 있으면 삭제 확인에 '답글 n개도 함께'
+await p.evaluate(async id=>{const c=(await sb.from('comments').select('id, body').eq('post_id',id)).data.find(c=>c.body==='사진 좋다 @서연 진짜');await sb.from('comments').insert({post_id:id,user_id:'f4',body:'고마워',parent_id:c.id});},PID);
+await openC();
+await p.evaluate(()=>[...document.querySelectorAll('[data-cl] .crow')].find(x=>/@서연 진짜/.test(x.textContent)).querySelector('[data-cmore]').click());await W(200);
+await p.evaluate(()=>document.querySelector('.cmenu [data-act=del]').click());await W(400);
 const askTxt=await p.evaluate(()=>document.querySelector('.askw')?.textContent||'');
-ok(/답글 3개도 함께 삭제돼요/.test(askTxt)||askTxt==='','답글 있는 댓글 삭제 확인 문구 '+askTxt.slice(0,40));
+ok(/답글 1개도 함께 삭제돼요/.test(askTxt),'답글 있는 내 댓글 삭제 확인 문구 '+askTxt.slice(0,40));
 await p.evaluate(()=>document.querySelector('.askw [data-n]')?.click());await W(400);
+// 5) 댓글 좋아요: ♡ 누르면 빨간 하트 + 1, 다시 누르면 취소
+const lk=async()=>p.evaluate(()=>{const r=[...document.querySelectorAll('[data-cl] .crow')].find(x=>/레전드/.test(x.textContent));const b=r.querySelector('.clk');return {on:b.classList.contains('on'),n:b.querySelector('b').textContent}});
+ok((await lk()).n==='','처음엔 좋아요 수 없음');
+await p.evaluate(()=>[...document.querySelectorAll('[data-cl] .crow')].find(x=>/레전드/.test(x.textContent)).querySelector('.clk').click());await W(600);
+let L=await lk();ok(L.on&&L.n==='1','♡ 누르면 빨간 하트 1 '+JSON.stringify(L));
+await openC();L=await lk();ok(L.on&&L.n==='1','다시 열어도 유지(저장됨)');
+await p.evaluate(()=>[...document.querySelectorAll('[data-cl] .crow')].find(x=>/레전드/.test(x.textContent)).querySelector('.clk').click());await W(600);
+L=await lk();ok(!L.on&&L.n==='','다시 누르면 취소 '+JSON.stringify(L));
+// 내 댓글 ⋯ = 수정·삭제
+await p.evaluate(()=>[...document.querySelectorAll('[data-cl] .crow')].find(x=>/@서연 진짜/.test(x.textContent)).querySelector('[data-cmore]').click());await W(200);
+ok(await p.evaluate(()=>[...document.querySelectorAll('.cmenu [data-act]')].map(b=>b.dataset.act).join())==='edit,del','내 댓글 ⋯ = 수정·삭제');
+await p.evaluate(()=>document.querySelector('.cmenu [data-act=edit]').click());await W(200);
+ok(await p.evaluate(()=>!!document.querySelector('.cedit input')&&!document.querySelector('.cmenu')),'수정을 누르면 그 자리에서 고치기');
+await p.keyboard.press('Escape');await W(800);
+ok(await p.evaluate(()=>!!document.querySelector('.sheet-wrap:not(.closing) [data-cl]')),'메뉴를 써도 댓글 창은 그대로');
+// 6) Candids 위 댓글 창에서 친구 프로필 → 그 친구 피드(뒤의 Candids 보기도 닫힘)
+await p.goto('http://localhost:3917/?home=1');await W(2800);
+await p.evaluate(()=>document.querySelector('.orb[data-k^="u:"]').click());await W(1800);
+await p.evaluate(async()=>{const c=curReel(document.getElementById('sreels'));await sb.from('comments').insert({post_id:c.dataset.id,user_id:'f1',body:'멋지다'});openComments(c.dataset.id,findAny(c.dataset.id)?.owner_id)});await W(1300);
+const av=await p.evaluate(()=>{const a=[...document.querySelectorAll('[data-cl] .crow')].find(x=>/멋지다/.test(x.textContent)).querySelector('.c-av').getBoundingClientRect();return {x:a.left+a.width/2,y:a.top+a.height/2}});
+await p.touchscreen.tap(av.x,av.y);await W(1500);
+ok(await p.evaluate(()=>location.search==='?u=f1'&&!document.querySelector('.oreel')&&!document.querySelector('.sheet-wrap:not(.closing)')),'Candids 댓글 창에서 친구 프로필 → 친구 피드로 이동');
 ok(errs.length===0,'자바스크립트 오류 없음'+(errs.length?': '+errs.join(' | '):''));
 await b.close();console.log(fails?'\n실패 '+fails+'개':'\n모두 통과');})();
