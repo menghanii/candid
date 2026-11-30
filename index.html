@@ -714,7 +714,7 @@
   .pov-h { height:calc(60px + var(--st)); padding-top:calc(var(--st) + 4px); }
   .rtop { height:calc(60px + var(--st)); padding:calc(var(--st) + 4px) 20px 0; gap:0; } /* 릴스 상단도 다른 화면 .top 과 같은 높이·여백·아이콘 간격 */
   .ptr { top:calc(64px + var(--st)); }
-  .rmute { top:calc(70px + var(--st)); }
+  .rmute { top:calc(70px + var(--st)); } .rmute[hidden] { display:none; }
   .app, .landing { min-height:100dvh; }
   /* 게시물 상세 팝업: 상태바·홈 바에 가리지 않게 */
   @media (max-width:480px) { .post { border-radius:18px; width:calc(100% - 16px); } }
@@ -4273,7 +4273,7 @@ function reelSection(p, owners, fb = {}) {
     return `<section class="reel${!isText(p) && mediaOf(p)[0]?.k !== 'video' ? ' rph' : ''}" data-id="${p.id}">
       ${isText(p) ? `<div class="rbg" style="background:${textTheme(p).bg};filter:none"></div><div class="rmedia rtc">${textStage(p)}</div>` : ''}
       ${isText(p) ? '' : `<i class="ostars rstars" aria-hidden="true"></i><div class="rmedia rcar">${mediaCarousel(p, 'reel')}</div>
-        ${mediaOf(p).some(m => m.k === 'video') ? `<button class="rmute" aria-label="${t('소리 켜기/끄기')}">${muted ? I.mute : I.sound}</button>` : ''}`}
+        ${mediaOf(p).some(m => m.k === 'video') ? `<button class="rmute"${mediaOf(p)[0]?.k !== 'video' ? ' hidden' : ''} aria-label="${t('소리 켜기/끄기')}">${muted ? I.mute : I.sound}</button>` : ''}`}
       <div class="rburst">${I.heartOn}</div>
       <div class="rinfo">
         ${p.media_type === 'question' ? '' : `<div class="rcpeek" hidden></div>`}
@@ -6194,6 +6194,7 @@ function initCarousels(root, autoplay) {
     car.addEventListener('scroll', () => {
       const i = Math.round(car.scrollLeft / car.clientWidth); if (i === last) return; last = i;
       w.dataset.idx = i;
+      const rm = w.closest('.reel')?.querySelector('.rmute'); if (rm) rm.hidden = !currentVideo(w.parentElement); // 소리 버튼은 지금 장이 영상일 때만
       if (w.querySelector('img[data-full]')) upgradeFull(w, i);
       w.querySelector('.car-n').textContent = `${i + 1}/${car.children.length}`;
       w.querySelectorAll('.car-dots i').forEach((d, j) => d.classList.toggle('on', j === i));
