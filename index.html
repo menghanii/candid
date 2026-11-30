@@ -7154,8 +7154,9 @@ function unlockMedia(list) {
 // iOS 앱: iPhone 사진 선택창(MediaPicker 플러그인)으로 고르고, iPhone 이 줄여 둔 파일을 읽어 웹의 미디어 목록 모양으로
 const capFile = async (path, type) => new Blob([await (await fetch(window.Capacitor.convertFileSrc(path))).arrayBuffer()], { type });
 // ---------- 앱 안 사진첩: 아래에서 올라오는 시트(끌어올리면 전체 화면), 오른쪽 날짜 손잡이로 쭉쭉 내려가기 ----------
+const libGaveUp = id => { const m = LIB.miss.get(id); return !!m && m.n >= 3 && Date.now() - m.at < 120e3; }; // 3번 못 받으면 2분 동안 쉼
 const LIB_ON = () => IN_APP && !!window.Capacitor?.isPluginAvailable?.('MediaPicker');
-const LIB = { ids: null, ts: null, dur: null, at: 0, thumbs: new Map(), album: null, albumSub: null, albumName: '', albums: null };
+const LIB = { ids: null, ts: null, dur: null, at: 0, thumbs: new Map(), miss: new Map(), album: null, albumSub: null, albumName: '', albums: null };
 function libMonthLabel(sec) {
   const n = Number(sec);
   if (!Number.isFinite(n) || n <= 0) return ''; // 값이 없거나 잘못되면 NaN 대신 빈 값
@@ -7296,7 +7297,7 @@ async function openLibrary(max = 10, { photosOnly = false } = {}) {
       let h = '';
       for (let i = r0 * COLS; i < Math.min(LIB.ids.length, r1 * COLS); i++) {
         const id = LIB.ids[i], u = LIB.thumbs.get(id), n = sel.indexOf(id) + 1, r = Math.floor(i / COLS), c = i % COLS;
-        if (!u) thumbQ.add(id);
+        if (!u && !libGaveUp(id)) thumbQ.add(id);
         h += `<button class="lib-cell${n ? ' on' : ''}${photosOnly && LIB.dur[i] ? ' dim' : ''}" data-i="${i}" style="transform:translate(${c * (cell + GAP)}px,${r * (cell + GAP)}px);width:${cell}px;height:${cell}px">${u ? `<img src="${u}" alt="" draggable="false">` : ''}${LIB.dur[i] ? `<span class="lib-dur">${libDur(LIB.dur[i])}</span>` : ''}<span class="lib-n">${n || ''}</span></button>`;
       }
       inner.innerHTML = h;
@@ -7304,7 +7305,12 @@ async function openLibrary(max = 10, { photosOnly = false } = {}) {
     };
     const askThumbs = async () => {
       const ids = [...thumbQ].filter(id => !LIB.thumbs.has(id)).slice(0, 60); thumbQ.clear(); if (!ids.length) return;
-      try { const r = await P.libThumbs({ ids, size: Math.round(cell * Math.min(devicePixelRatio, 2.5)) || 240 }); Object.entries(r.paths || {}).forEach(([id, p]) => LIB.thumbs.set(id, window.Capacitor.convertFileSrc(p))); drawn = ''; render(); } catch {}
+      // 썸네일을 못 받은 칸(iCloud 에서 못 받는 영상 등)은 몇 번만 다시 시도: 예전엔 0.04초마다 끝없이 다시 요청하며 칸을 새로 그려서 누르는 게 안 먹히고 버벅였음
+      let got = 0;
+      try { const r = await P.libThumbs({ ids, size: Math.round(cell * Math.min(devicePixelRatio, 2.5)) || 240 }); Object.entries(r.paths || {}).forEach(([id, p]) => { LIB.thumbs.set(id, window.Capacitor.convertFileSrc(p)); got++; }); } catch {}
+      const now = Date.now(); ids.forEach(id => { if (!LIB.thumbs.has(id)) { const m = LIB.miss.get(id); LIB.miss.set(id, { n: (m?.n || 0) + 1, at: now }); } });
+      if (got) { drawn = ''; render(); } // 새로 받은 게 있을 때만 다시 그림
+      else if (ids.some(id => !libGaveUp(id))) setTimeout(() => { if (sc.isConnected) { drawn = ''; render(); } }, 1500); // 다시 시도는 천천히
     };
     inner.addEventListener('click', e => {
       const b = e.target.closest('.lib-cell'); if (!b) return;
