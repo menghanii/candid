@@ -2,40 +2,50 @@
 
 ## 1. 앱 심사 정보 (App Review Information)
 
-### 로그인 정보
-- "로그인 필요" 체크 해제(심사용 계정 없이 진행) — 대신 메모에 Apple 로그인으로 가입하는 방법을 적음
-- ⚠️ 그 전에 꼭: TestFlight 에서 Apple 로그인이 되는지 확인, 그리고 **공개 그룹에 사진이 있는지 확인**(메모에는 "전국~우리강아지자랑대회🫶"를 안내함 — 이미 사진 있음)
+### 로그인 정보 (2026-12-12 반려 2.1(a) 대응 — 심사용 계정 필수)
+- "로그인 필요" **체크**
+- 사용자 이름: `appreview@candid-feed.com`
+- 암호: `secrets.local.env` 의 `REVIEW_PASSWORD` (git 에 올리지 않음)
+- 이 계정에는 친구 3명(Mina·Jun·Sora), 승인된 사진·여러 장 게시물·투표, 승인 대기 사진 2장, 댓글·답글·좋아요, 비공개 그룹(Weekend Walks)이 미리 채워져 있음
+- 첫 로그인 때 약관 동의 화면이 나오도록 약관 동의 기록은 비워 둠
 
 ### 연락처
 - 이름: MYUNGHAN YANG(심사 연락용, 공개 안 됨) · 이메일: contact@candid-feed.com · 전화: (본인 번호)
 
 ### 메모 (영어로 붙여넣기)
 ```
-Sign in: tap "Continue with Apple" (Apple로 계속하기) on the first screen to create an account. No demo account is needed.
+DEMO ACCOUNT
+On the first screen, tap "Log in with email" (below the Apple/Google/Kakao buttons) and enter the user name and password provided in App Review Information. The account is pre-populated: 3 friends (Mina, Jun, Sora), approved photo posts (including a multi-photo post and a poll), 2 photos waiting for approval, comments, replies, likes, and a private group album ("Weekend Walks"). On first sign-in, the Terms of Service screen appears and must be accepted.
 
-What the app does: friends send photos to each other's feeds and the feed owner approves which photos appear. Users can also create shared group albums. The home screen ("Candids") shows friends and groups orbiting around the user; tapping one opens their photos full screen.
+WHAT THE APP DOES
+Friends send photos to each other's feeds and the feed owner approves which photos appear. Friends can also share group albums. There is no direct messaging/chat; people talk through comments and replies on posts.
 
-A new account starts with no friends. To see content right away, tap the search icon (top right) and search "강아지" to open the public group "전국~우리강아지자랑대회🫶" (@album_dqtgh), or swipe to the Pink Orbit on the home screen to see trending public groups. Tap ＋ (bottom) to create your own group or send a photo to a friend's feed.
+WHERE TO FIND FEATURES
+- Home ("Candids"): friends and groups orbit around you; tap one to view their recent photos full screen.
+- Home -> "My friends & groups": your friends and the group "Weekend Walks".
+- Approve photos: open your own feed -> Inbox tab -> Approve. The bell shows notifications (new photos, comments, mentions).
+- Send a photo to a friend: open Mina's feed -> "Fill Mina's feed".
+- Groups: open "Weekend Walks" to view or add photos; "Create group" makes a new one.
+- Comments: open any post -> comment icon. Reply, @mention, like and edit/delete your own.
+- Easter egg: a small dot character sometimes floats across the screen for a few seconds; tap it to catch it. It is just for fun (no purchases, no rewards).
 
-User-generated content safeguards (Guideline 1.2):
-- Terms of Service (shown on sign-in) prohibit objectionable content: https://candid-feed.com/terms.html
-- Report: "⋯" menu on any post or comment → 신고하기 (Report); on a user's feed "⋯" → Report
-- Block: any post's "⋯" → Block [name], or a user's feed "⋯" → 차단하기 (Block). Anonymous posting has been removed; every post comes from a signed-in account.
-- Posts and comments reported by 3 different users are hidden automatically
-- The operator reviews every report within 24 hours and removes violating content and accounts
-- Nothing appears on a user's own feed without their approval
-- Account deletion in-app: ☰ → Settings → 계정 삭제 (Delete account)
+USER-GENERATED CONTENT SAFEGUARDS (1.2)
+- Terms of Service with zero tolerance must be accepted before use: https://candid-feed.com/terms
+- Text with profanity/hate/sexual words is blocked on the app and server.
+- Any post's "..." menu -> Hide this post / Report / Block [name]. Comments: "..." -> Report.
+- Reporting hides the content for the reporter immediately; 3 reports hide it for everyone.
+- The developer reviews reports within 24 hours in an internal admin tool (visible only to developer accounts), removes content and suspends users.
+- Contact: Menu (top right) -> "Contact & report" (contact@candid-feed.com).
+- Account deletion: Menu -> "Delete account".
 
-Permissions:
-- Photo library (read): to show the in-app photo picker. If the user allows only selected photos or denies, the system photo picker is used instead.
-- Photo library (add): to save photos the user chooses to save.
-- Camera: to take a photo/video to send.
-- Notifications: new photos, comments and group invites.
-- App Tracking Transparency: asked once; if allowed, ads may be personalized. If not, only non-personalized ads are shown.
+ADS
+Google AdMob native ads appear between photos in Candids, labeled "Ad", with the AdChoices icon. A small banner may appear above a photo in Candids. Inappropriate ads can be reported in Menu -> "Contact & report" -> "Report an inappropriate ad".
 
-Ads: native ads (Google AdMob) appear between photos in the Candids view and are labeled "광고 (Ad)".
+PERMISSIONS
+Photos (to pick photos to send; limited access and the system picker are supported), Camera and Microphone (to take a photo/video; photos work without the microphone), Notifications (optional), App Tracking Transparency (optional; non-personalized ads if declined).
 
-Support: https://candid-feed.com/support.html · contact@candid-feed.com
+Tested on iPhone 17 Pro Max (iOS 26) and iPad Air 11-inch (M3) simulator.
+Support: https://candid-feed.com/support
 ```
 
 ## 2. 앱 개인정보 (App Privacy) 설문 답안

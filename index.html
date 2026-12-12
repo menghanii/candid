@@ -2435,8 +2435,18 @@ function openContact() {
     <div class="clist2">
       ${crowBtn(I.send, 'contact@candid-feed.com', "location.href='mailto:contact@candid-feed.com?subject=' + encodeURIComponent('[candid.] 문의·신고')")}
       ${crowBtn(I.link, t('고객지원 페이지'), `window.open('${SITE}/support', '_blank')`)}
+      ${crowBtn(II.alert, t('부적절한 광고 신고'), 'reportAd()')}
     </div>
     <p class="hint" style="margin-top:12px">${t('게시물·댓글은 ⋯ 메뉴에서 바로 신고하거나 숨길 수 있어요.')}</p>`);
+}
+// 광고 신고(App Store 2.5.18): 방금 본 광고 정보(위치·시각)를 담아 메일로. 광고의 ⓘ(AdChoices)에서도 Google 에 바로 신고 가능
+function reportAd() {
+  const a = ADS.lastAd, body = a ? `${t('광고 위치')}: ${a.placement} (${a.provider})\n${t('본 시각')}: ${a.at}\n\n${t('어떤 점이 부적절했나요?')}\n` : `${t('어떤 점이 부적절했나요?')}\n`;
+  sheet(`<div class="shead"><h3>${t('부적절한 광고 신고')}</h3><button class="icon-btn" aria-label="${t('닫기')}" onclick="closeSheet()">${I.close}</button></div>
+    <p class="hint">${t('부적절하거나 나이에 맞지 않는 광고를 봤다면 알려 주세요. 확인 후 그 광고가 다시 나오지 않게 막아요.')}</p>
+    <p class="hint">${t('광고 구석의 ⓘ 표시를 눌러 광고 회사(Google)에 바로 신고할 수도 있어요.')}</p>
+    <button class="btn primary block" id="adrep">${I.send}${t('메일로 신고하기')}</button>`);
+  document.getElementById('adrep').onclick = () => { location.href = 'mailto:contact@candid-feed.com?subject=' + encodeURIComponent('[candid.] ' + t('광고 신고')) + '&body=' + encodeURIComponent(body); };
 }
 // 나에게서 게시물 바로 없애기(숨기기·신고 뒤): 지금 화면과 받아 둔 목록에서 빼기
 function dropPostLocally(id) {
@@ -2600,7 +2610,27 @@ function loginButtonsHTML(list) {
     apple: `<button class="social apple" onclick="login('apple')">${I.apple} ${t('Apple로 계속하기')}${badge('apple')}</button>`,
   };
   const order = last && p.includes(last) ? [last, ...p.filter(k => k !== last)] : p;
-  return order.filter(k => btn[k]).map(k => btn[k]).join('');
+  return order.filter(k => btn[k]).map(k => btn[k]).join('') + EMAIL_LINK();
+}
+// 이메일 계정 로그인 (따로 받은 계정용 — 앱 심사 계정 등). 가입은 소셜 로그인으로만
+const EMAIL_LINK = () => DEMO ? '' : `<button class="fine linkish" onclick="emailLogin()">${t('이메일 계정으로 로그인')}</button>`;
+function emailLogin() {
+  sheet(`<h3>${t('이메일 계정으로 로그인')}</h3>
+    <p class="hint">${t('카카오·Google·Apple로 가입했다면 그 버튼으로 로그인해 주세요.')}</p>
+    <input class="field" id="em-id" type="email" placeholder="${t('이메일')}" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" style="margin-bottom:8px">
+    <input class="field" id="em-pw" type="password" placeholder="${t('비밀번호')}" autocomplete="current-password" enterkeyhint="go">
+    <button class="btn primary block" id="em-go" style="margin-top:12px">${t('로그인')}</button>`);
+  const go = async () => {
+    const email = document.getElementById('em-id').value.trim(), password = document.getElementById('em-pw').value, b = document.getElementById('em-go');
+    if (!email || !password) return toast(t('이메일과 비밀번호를 넣어 주세요'));
+    b.disabled = true;
+    const { error } = await sb.auth.signInWithPassword({ email, password });
+    if (error) { b.disabled = false; return toast(/invalid/i.test(error.message) ? t('이메일 또는 비밀번호가 맞지 않아요') : kerr(error)); }
+    try { localStorage.setItem('candid_last_login', 'email'); } catch {}
+    location.reload();
+  };
+  document.getElementById('em-go').onclick = go;
+  document.getElementById('em-pw').onkeydown = e => { if (e.key === 'Enter') go(); };
 }
 function loginProviders() {
   const a = cfg.PROVIDERS || ['kakao', 'google'];
@@ -4868,7 +4898,7 @@ const ADS = {
     }
     return false;
   },
-  log(provider, kind, placement, adId = null) { if (PERF) console.log(`[candid] ad ${kind} ${provider} ${placement}`); sb.rpc('log_ad_event', { p_provider: provider, p_kind: kind, p_placement: placement, p_ad: adId }).then(() => {}, () => {}); },
+  log(provider, kind, placement, adId = null) { if (kind === 'impression') ADS.lastAd = { provider, placement, at: new Date().toISOString() }; if (PERF) console.log(`[candid] ad ${kind} ${provider} ${placement}`); sb.rpc('log_ad_event', { p_provider: provider, p_kind: kind, p_placement: placement, p_ad: adId }).then(() => {}, () => {}); },
 };
 // Candids 사진 위 배너(iOS 앱, AdMob 화면 너비 적응형 배너): 사진 위쪽에서 2px 떨어져 좌우 끝까지
 //  사진 게시물에 멈추면 정해진 확률로만(같은 게시물은 한 번 정한 결과 그대로), 사진 위쪽 빈 곳이 배너보다 넉넉할 때만(사진을 가리지 않게 — AdMob 정책)
@@ -6652,7 +6682,7 @@ function loginSheet(msg) {
   const all = loginProviders();
   const p = inKakao && all.includes('kakao') ? ['kakao'] : LANG === 'ko' ? all : [...all].reverse();
   sheet(`<h3>Join in<i class="pd">.</i></h3><p class="hint">${esc(msg)}</p>
-    ${p.map(k => k === 'apple' ? `<button class="social apple" onclick="login('apple')">${I.apple} ${t('Apple로 계속하기')}</button>` : k === 'kakao' ? `<button class="social kakao" onclick="login('kakao')">${I.kakao} ${t('카카오로 계속하기')}</button>` : `<button class="social google" onclick="login('google')">${I.google} ${t('Google로 계속하기')}</button>`).join('')}`);
+    ${p.map(k => k === 'apple' ? `<button class="social apple" onclick="login('apple')">${I.apple} ${t('Apple로 계속하기')}</button>` : k === 'kakao' ? `<button class="social kakao" onclick="login('kakao')">${I.kakao} ${t('카카오로 계속하기')}</button>` : `<button class="social google" onclick="login('google')">${I.google} ${t('Google로 계속하기')}</button>`).join('')}${EMAIL_LINK()}`);
 }
 
 // ---------- 그룹 페이지 ----------
