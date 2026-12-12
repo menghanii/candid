@@ -9,6 +9,7 @@ Demo account (also entered in App Review Information):
 - How to sign in: on the first screen, tap "Log in with email" below the Apple/Google/Kakao buttons, then enter the user name and password from App Review Information.
 - The account has 3 friends (Mina, Jun, Sora) and is pre-populated with approved photo and video posts (including a multi-photo post and a poll), 2 photos waiting for approval, comments with replies and mentions, likes, and a private group album ("Weekend Walks").
 - There is also a public group, "Nature Walks Club" (tap the search icon and type "nature"), with photos and videos. The demo account is not a member yet, so you can try joining it.
+- You can also answer a question from Sora (your feed -> Inbox), vote on a poll in Mina's feed, and accept a pending invite to the private group "Book Club" (bell icon).
 - On first sign-in, the Terms of Service screen appears and must be accepted before using the app.
 
 About the features you mentioned:

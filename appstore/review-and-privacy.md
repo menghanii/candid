@@ -6,7 +6,7 @@
 - "로그인 필요" **체크**
 - 사용자 이름: `appreview@candid-feed.com`
 - 암호: `secrets.local.env` 의 `REVIEW_PASSWORD` (git 에 올리지 않음)
-- 이 계정에는 친구 3명(Mina·Jun·Sora), 승인된 사진·여러 장 게시물·투표, 승인 대기 사진 2장, 댓글·답글·좋아요, 비공개 그룹(Weekend Walks), 영상 2개, 공개 그룹(Nature Walks Club: 사진 5·영상 2, 심사 계정은 미가입)이 미리 채워져 있음
+- 이 계정에는 친구 3명(Mina·Jun·Sora), 승인된 사진·여러 장 게시물·투표, 승인 대기 사진 2장, 댓글·답글·좋아요, 비공개 그룹(Weekend Walks), 영상 2개, 공개 그룹(Nature Walks Club: 사진 5·영상 2, 심사 계정은 미가입), 답할 질문 1개, Mina 피드의 투표, Book Club 그룹 초대 대기, 스티커가 미리 채워져 있음
 - 첫 로그인 때 약관 동의 화면이 나오도록 약관 동의 기록은 비워 둠
 
 ### 연락처
@@ -15,7 +15,7 @@
 ### 메모 (영어로 붙여넣기)
 ```
 DEMO ACCOUNT
-On the first screen, tap "Log in with email" (below the Apple/Google/Kakao buttons) and enter the user name and password provided in App Review Information. The account is pre-populated: 3 friends (Mina, Jun, Sora), approved photo and video posts (including a multi-photo post and a poll), 2 photos waiting for approval, comments, replies, likes, and a private group album ("Weekend Walks"). A public group ("Nature Walks Club", search "nature") has photos and videos; the demo account is not a member yet, so you can try joining it. On first sign-in, the Terms of Service screen appears and must be accepted.
+On the first screen, tap "Log in with email" (below the Apple/Google/Kakao buttons) and enter the user name and password provided in App Review Information. The account is pre-populated: 3 friends (Mina, Jun, Sora), approved photo and video posts (including a multi-photo post and a poll), 2 photos waiting for approval, comments, replies, likes, and a private group album ("Weekend Walks"). A public group ("Nature Walks Club", search "nature") has photos and videos; the demo account is not a member yet, so you can try joining it. There is also a question from Sora waiting for your answer (Inbox), a poll you can vote on in Mina's feed, and a pending invite to the private group "Book Club" (bell icon). On first sign-in, the Terms of Service screen appears and must be accepted.
 
 WHAT THE APP DOES
 Friends send photos to each other's feeds and the feed owner approves which photos appear. Friends can also share group albums. There is no direct messaging/chat; people talk through comments and replies on posts.
